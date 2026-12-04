@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -27,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.LocalDevicePosture
 import com.huanchengfly.tieba.post.LocalNotificationCountFlow
 import com.huanchengfly.tieba.post.R
@@ -51,6 +51,8 @@ import com.huanchengfly.tieba.post.ui.utils.MainNavigationContentPosition
 import com.huanchengfly.tieba.post.ui.utils.MainNavigationType
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.dataStore
+import com.huanchengfly.tieba.post.utils.MainNavUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootNavGraph
@@ -71,7 +73,11 @@ private fun NavigationWrapper(
     content: @Composable () -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
-        AnimatedVisibility(visible = navigationType == MainNavigationType.PERMANENT_NAVIGATION_DRAWER) {
+        // 入口全部隐藏时不渲染任何导航容器，只留内容区。
+        AnimatedVisibility(
+            visible = navigationItems.isNotEmpty() &&
+                    navigationType == MainNavigationType.PERMANENT_NAVIGATION_DRAWER
+        ) {
             NavigationDrawerContent(
                 currentPosition = currentPosition,
                 onChangePosition = onChangePosition,
@@ -80,7 +86,10 @@ private fun NavigationWrapper(
                 navigationContentPosition = navigationContentPosition
             )
         }
-        AnimatedVisibility(visible = navigationType == MainNavigationType.NAVIGATION_RAIL) {
+        AnimatedVisibility(
+            visible = navigationItems.isNotEmpty() &&
+                    navigationType == MainNavigationType.NAVIGATION_RAIL
+        ) {
             NavigationRail(
                 currentPosition = currentPosition,
                 onChangePosition = onChangePosition,
@@ -125,35 +134,57 @@ fun MainPage(
         }
     }
 
+    // 老版本把「已显示项」直接写在 main_nav_order 里，进主界面时一次性迁移到
+    // 「完整顺序 + 隐藏列表」两个键，之后隐藏/显示就不会再打乱之前排好的顺序。
+    val context = LocalContext.current
+    LaunchedEffect(null) {
+        MainNavUtil.migrateIfNeeded(context.dataStore)
+    }
+
     val hideExplore by rememberPreferenceAsState(
         key = booleanPreferencesKey("hideExplore"),
-        defaultValue = LocalContext.current.appPreferences.hideExplore
+        defaultValue = context.appPreferences.hideExplore
     )
     val defaultStart by rememberPreferenceAsState(
         key = intPreferencesKey("defaultStart"),
-        defaultValue = LocalContext.current.appPreferences.defaultStart
+        defaultValue = context.appPreferences.defaultStart
     )
-    val pageCount by remember {
-        derivedStateOf {
-            if (hideExplore) 3 else 4
+    val mainNavOrderRaw by rememberPreferenceAsState(
+        key = stringPreferencesKey("main_nav_order"),
+        defaultValue = MainNavUtil.DEFAULT_ORDER
+    )
+    val mainNavHiddenRaw by rememberPreferenceAsState(
+        key = stringPreferencesKey("main_nav_hidden"),
+        defaultValue = ""
+    )
+    // 顺序与显示拆成两个偏好：
+    // main_nav_order 永远保存四项的排列，main_nav_hidden 只记录被隐藏的 id。
+    // 这样「全部隐藏」之后重新打开，顺序不会被重置成打开的顺序。
+    val navOrder = remember(mainNavOrderRaw) { MainNavUtil.normalize(mainNavOrderRaw) }
+    // 老数据已在上面的 migrateIfNeeded 里迁移过，这里直接读隐藏列表。
+    val navHidden = remember(mainNavHiddenRaw) { MainNavUtil.parseHidden(mainNavHiddenRaw) }
+    val showBottomNavigation = navHidden.size < MainNavUtil.ALL_IDS.size
+    val orderedIds = remember(navOrder, navHidden, hideExplore) {
+        val visible = navOrder.filterNot { it in navHidden }.ifEmpty { listOf(MainNavUtil.ID_HOME) }
+        // 兼容旧的 hideExplore 开关：它等价于把「动态」从底栏移除；
+        // 但全部隐藏时「动态」是唯一的兜底页，不能被它删掉。
+        if (hideExplore) {
+            visible.filterNot { it == MainNavUtil.ID_HOME }.ifEmpty { listOf(MainNavUtil.ID_HOME) }
+        } else {
+            visible
         }
     }
+    val pageCount = orderedIds.size.coerceAtLeast(1)
     val pagerState = rememberPagerState(
         pageCount = { pageCount },
         // 设置项 defaultStart：0=首页(动态)、1=进吧、2=消息。
-        // 隐藏「动态」后页签前移一位，默认起始页需要跟着映射，否则会越界或被跳过。
-        initialPage = if (hideExplore) (defaultStart - 1).coerceIn(0, pageCount - 1) else defaultStart
+        initialPage = defaultStart.coerceIn(0, pageCount - 1)
     )
 
-    // issue #6：hideExplore 隐藏的是底部第一个页面（「动态」），它之后的页签索引整体前移一位。
-    // 开关切换时按位移修正当前页，避免用户停留的内容被悄悄换掉或越界。
-    var lastHideExplore by remember { mutableStateOf(hideExplore) }
-    LaunchedEffect(hideExplore) {
-        if (hideExplore != lastHideExplore) {
-            val current = pagerState.currentPage
-            lastHideExplore = hideExplore
-            val target = if (hideExplore) current - 1 else current + 1
-            pagerState.scrollToPage(target.coerceIn(0, if (hideExplore) 2 else 3))
+    // 底栏项目数变化（隐藏/显示/调序）后，把停留页夹回有效范围，避免越界崩溃。
+    LaunchedEffect(pageCount) {
+        if (pagerState.currentPage > pageCount - 1) {
+            pagerState.scrollToPage(pageCount - 1)
         }
     }
 
@@ -163,20 +194,22 @@ fun MainPage(
 
     val coroutineScope = rememberCoroutineScope()
     val themeColors = ExtendedTheme.colors
-    val navigationItems by remember {
-        derivedStateOf {
-            listOfNotNull(
-                if (hideExplore) null
-                else NavigationItem(
-                    id = "home",
-                    icon = { AnimatedImageVector.animatedVectorResource(id = R.drawable.ic_animated_rounded_home) },
+    val navigationItems: ImmutableList<NavigationItem> = remember(orderedIds, messageCount) {
+        orderedIds.map { id ->
+            when (id) {
+                MainNavUtil.ID_HOME -> NavigationItem(
+                    id = id,
+                    icon = {
+                        AnimatedImageVector.animatedVectorResource(id = R.drawable.ic_animated_rounded_home)
+                    },
                     title = { stringResource(id = R.string.title_main) },
                     content = {
                         ExplorePage()
                     }
-                ),
-                NavigationItem(
-                    id = "explore",
+                )
+
+                MainNavUtil.ID_EXPLORE -> NavigationItem(
+                    id = id,
                     icon = {
                         AnimatedImageVector.animatedVectorResource(id = R.drawable.ic_animated_rounded_inventory_2)
                     },
@@ -184,9 +217,10 @@ fun MainPage(
                     content = {
                         HomePage(viewModel = homeViewModel)
                     }
-                ),
-                NavigationItem(
-                    id = "notification",
+                )
+
+                MainNavUtil.ID_NOTIFICATION -> NavigationItem(
+                    id = id,
                     icon = {
                         AnimatedImageVector.animatedVectorResource(id = R.drawable.ic_animated_rounded_notifications)
                     },
@@ -199,9 +233,10 @@ fun MainPage(
                     content = {
                         NotificationsPage()
                     }
-                ),
-                NavigationItem(
-                    id = "user",
+                )
+
+                MainNavUtil.ID_USER -> NavigationItem(
+                    id = id,
                     icon = {
                         AnimatedImageVector.animatedVectorResource(id = R.drawable.ic_animated_rounded_person)
                     },
@@ -209,9 +244,11 @@ fun MainPage(
                     content = {
                         UserPage()
                     }
-                ),
-            ).toImmutableList()
-        }
+                )
+
+                else -> error("Unknown navigation id: $id")
+            }
+        }.toImmutableList()
     }
     val navigationType by remember {
         derivedStateOf {
@@ -279,7 +316,10 @@ fun MainPage(
                 backgroundColor = Color.Transparent,
                 modifier = Modifier.fillMaxSize(),
                 bottomBar = {
-                    AnimatedVisibility(visible = navigationType == MainNavigationType.BOTTOM_NAVIGATION) {
+                    // 底栏入口被全部隐藏时整条底栏不显示（仍可从动态页右上角进设置）。
+                    AnimatedVisibility(
+                        visible = showBottomNavigation && navigationType == MainNavigationType.BOTTOM_NAVIGATION
+                    ) {
                         BottomNavigation(
                             currentPosition = pagerState.currentPage,
                             onChangePosition = {

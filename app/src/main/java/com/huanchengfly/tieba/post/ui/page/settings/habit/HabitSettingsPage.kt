@@ -6,7 +6,6 @@ import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.BrandingWatermark
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.filled.TabletAndroid
@@ -40,7 +39,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
-import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.isPhotoPickerAvailable
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -52,6 +50,7 @@ fun HabitSettingsPage(
     navigator: DestinationsNavigator
 ) {
     val context = LocalContext.current
+
     MyScaffold(
         backgroundColor = Color.Transparent,
         topBar = {
@@ -91,28 +90,6 @@ fun HabitSettingsPage(
                         LeadingIcon {
                             AvatarIcon(
                                 icon = Icons.Outlined.PhotoSizeSelectActual,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                )
-            }
-            prefsItem {
-                ListPref(
-                    key = "pic_watermark_type",
-                    title = stringResource(id = R.string.title_settings_image_watermark),
-                    entries = mapOf(
-                        "0" to stringResource(id = R.string.title_image_watermark_none),
-                        "1" to stringResource(id = R.string.title_image_watermark_user_name),
-                        "2" to stringResource(id = R.string.title_image_watermark_forum_name)
-                    ),
-                    useSelectedAsSummary = true,
-                    defaultValue = "2",
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.AutoMirrored.Outlined.BrandingWatermark,
                                 size = Sizes.Small,
                                 contentDescription = null,
                             )
@@ -345,3 +322,4 @@ fun HabitSettingsPage(
         }
     }
 }
+

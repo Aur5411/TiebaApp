@@ -314,6 +314,137 @@ object ImageUtil {
         }
     }
 
+    /**
+     * 批量保存图片。逐张下载，全部结束后只弹一次提示，避免多张图时 Toast 刷屏。
+     *
+     * @param urls 待保存的图片地址，调用方负责按设置里的上限裁剪。
+     */
+    @SuppressLint("StaticFieldLeak")
+    fun downloadAll(context: Context, urls: List<String?>) {
+        val validUrls = urls.filterNotNull().filter { it.isNotBlank() }.distinct()
+        if (validUrls.isEmpty()) {
+            return
+        }
+        if (validUrls.size == 1) {
+            download(context, validUrls.first())
+            return
+        }
+        CoroutineScope(Dispatchers.IO).launch {
+            var successCount = 0
+            val needPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+            validUrls.forEach { url ->
+                runCatching {
+                    if (saveSingleImage(context, url, silent = true)) {
+                        successCount++
+                    }
+                }
+            }
+            withContext(Dispatchers.Main) {
+                Toast.makeText(
+                    context,
+                    if (successCount > 0) {
+                        if (needPermission) {
+                            context.getString(R.string.toast_photo_saved, FileUtil.FILE_FOLDER)
+                        } else {
+                            context.getString(R.string.toast_saved_pictures, successCount)
+                        }
+                    } else {
+                        context.getString(R.string.toast_no_permission_save_photo)
+                    },
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    /**
+     * 保存单张图片，[silent] 为 true 时不弹 Toast（批量保存用）。
+     *
+     * @return 是否保存成功。
+     */
+    suspend fun saveSingleImage(context: Context, url: String, silent: Boolean): Boolean =
+        withContext(Dispatchers.IO) {
+            val downloadResult = DownloadRequest(context, url).execute()
+            if (downloadResult !is DownloadResult.Success) {
+                return@withContext false
+            }
+            var mimeType = MimeType.JPEG.toString()
+            var fileName = URLUtil.guessFileName(url, null, mimeType)
+            downloadResult.data.data.newInputStream().use { inputStream ->
+                if (isGifFile(inputStream)) {
+                    mimeType = MimeType.GIF.toString()
+                    fileName = FileUtil.changeFileExtension(fileName, ".gif")
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val relativePath =
+                    Environment.DIRECTORY_PICTURES + File.separator + FileUtil.FILE_FOLDER
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.RELATIVE_PATH, relativePath)
+                    put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                    put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+                    put(MediaStore.Images.Media.DESCRIPTION, fileName)
+                }
+                val cr = context.contentResolver
+                val uri: Uri = runCatching {
+                    cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                }.getOrNull() ?: return@withContext false
+                runCatching {
+                    downloadResult.data.data.newInputStream().use { inputStream ->
+                        cr.openFileDescriptor(uri, "w")?.use { pfd ->
+                            FileOutputStream(pfd.fileDescriptor).use { outputStream ->
+                                inputStream.copyTo(outputStream)
+                            }
+                        }
+                    }
+                    if (!silent) {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.toast_photo_saved, relativePath),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                    true
+                }.getOrElse {
+                    runCatching { cr.delete(uri, null, null) }
+                    false
+                }
+            } else {
+                val pictureFolder =
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+                val appDir = File(pictureFolder, FileUtil.FILE_FOLDER)
+                if (!appDir.exists() && !appDir.mkdirs()) {
+                    return@withContext false
+                }
+                val destFile = File(appDir, fileName)
+                runCatching {
+                    downloadResult.data.data.newInputStream().use { inputStream ->
+                        destFile.outputStream().use { outputStream ->
+                            inputStream.copyTo(outputStream)
+                        }
+                    }
+                    context.sendBroadcast(
+                        Intent(
+                            Intent.ACTION_MEDIA_SCANNER_SCAN_FILE,
+                            Uri.fromFile(destFile)
+                        )
+                    )
+                    if (!silent) {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.toast_photo_saved, destFile.path),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                    true
+                }.getOrElse { false }
+            }
+        }
+
     private fun downloadAboveQ(context: Context, url: String?) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             return

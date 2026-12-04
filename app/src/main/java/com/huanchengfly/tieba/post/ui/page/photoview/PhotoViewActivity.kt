@@ -51,6 +51,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
 import com.huanchengfly.tieba.post.utils.ImageUtil
+import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.download
 import kotlin.math.roundToInt
 
@@ -234,6 +235,7 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                                     )
                                 }
                                 IconButton(onClick = {
+                                    // 查看器里只保存当前看到的这一张
                                     ImageUtil.download(
                                         this@PhotoViewActivity,
                                         items[index].originUrl

@@ -7,7 +7,9 @@ import android.net.Uri
 import android.util.Log
 import android.view.View
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +49,8 @@ import androidx.compose.material.IconButton
 import androidx.compose.material.LocalTextStyle
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
+import androidx.compose.material.DropdownMenu
+import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -67,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalContext
@@ -97,6 +102,7 @@ import com.huanchengfly.tieba.post.pxToDpFloat
 import com.huanchengfly.tieba.post.toMD5
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.menuBackground
 import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType.EMOJI
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType.IMAGE
@@ -115,6 +121,7 @@ import com.huanchengfly.tieba.post.ui.widgets.edittext.widget.UndoableEditText
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.DatabaseUtil
 import com.huanchengfly.tieba.post.utils.Emoticon
+import com.huanchengfly.tieba.post.components.ImageUploader
 import com.huanchengfly.tieba.post.utils.EmoticonManager
 import com.huanchengfly.tieba.post.utils.PickMediasRequest
 import com.huanchengfly.tieba.post.utils.StringUtil
@@ -712,7 +719,28 @@ internal fun ReplyPageContent(
                                 .fillMaxWidth()
                                 .padding(horizontal = 8.dp),
                             onEmoticonClick = { emoticon ->
-                                insertEmoticon("#(${emoticon.name})")
+                                if (EmoticonManager.isCollectedEmoticon(emoticon.id)) {
+                                    // 收藏的表情不是官方表情，服务端不认识 #(名字)，只能先上传成图片再内联
+                                    val path = EmoticonManager.getCollectedEmoticonPath(emoticon.id)
+                                    if (path == null) {
+                                        context.toastShort(R.string.toast_add_to_emoticon_failed)
+                                    } else {
+                                        coroutineScope.launch {
+                                            runCatching {
+                                                ImageUploader(forumName)
+                                                    .uploadSinglePicture(path)
+                                            }.onSuccess { result ->
+                                                val width = result.picInfo?.originPic?.width ?: "0"
+                                                val height = result.picInfo?.originPic?.height ?: "0"
+                                                insertEmoticon("#(pic,${result.picId ?: 0},$width,$height)")
+                                            }.onFailure {
+                                                context.toastShort(R.string.toast_add_to_emoticon_failed)
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    insertEmoticon("#(${emoticon.name})")
+                                }
                             }
                         )
                     }
@@ -872,19 +900,65 @@ fun ReplyPage(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EmoticonPanel(
     modifier: Modifier = Modifier,
     onEmoticonClick: (Emoticon) -> Unit,
 ) {
-    val emoticons = remember {
-        EmoticonManager.getAllEmoticon()
-            .filter { it.name.isNotEmpty() }
+    var selectedTab by remember { mutableStateOf(0) }
+    // 收藏表情被删除后需要刷新列表
+    var collectedVersion by remember { mutableStateOf(0) }
+
+    val emoticons = remember(selectedTab, collectedVersion) {
+        if (selectedTab == 0) {
+            EmoticonManager.getAllEmoticon()
+        } else {
+            EmoticonManager.getAllCollectedEmoticon()
+        }
     }
 
     Column(
         modifier = modifier
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, start = 8.dp, end = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            EmoticonTabItem(
+                text = stringResource(id = R.string.title_emoticon_default),
+                selected = selectedTab == 0,
+                onClick = { selectedTab = 0 }
+            )
+            EmoticonTabItem(
+                text = stringResource(id = R.string.title_emoticon_collected),
+                selected = selectedTab == 1,
+                onClick = { selectedTab = 1 }
+            )
+        }
+
+        if (emoticons.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(
+                        if (selectedTab == 0) R.string.title_emoticon_default
+                        else R.string.title_emoticon_collected_empty
+                    ),
+                    color = ExtendedTheme.colors.textSecondary,
+                    style = MaterialTheme.typography.body2
+                )
+            }
+            return@Column
+        }
+
         LazyVerticalGrid(
             columns = GridCells.Adaptive(48.dp),
             modifier = Modifier
@@ -892,26 +966,91 @@ private fun EmoticonPanel(
                 .padding(top = 16.dp)
         ) {
             items(emoticons) { emoticon ->
-                Image(
-                    painter = rememberDrawablePainter(
+                val painter = if (selectedTab == 0) {
+                    rememberDrawablePainter(
                         drawable = EmoticonManager.getEmoticonDrawable(
                             LocalContext.current,
                             emoticon.id
                         )
-                    ),
-                    contentDescription = stringResource(
-                        id = R.string.emoticon,
-                        emoticon.name
-                    ),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .padding(8.dp)
-                        .clickable { onEmoticonClick(emoticon) },
-                )
+                    )
+                } else {
+                    rememberDrawablePainter(
+                        drawable = EmoticonManager.getCollectedEmoticonDrawable(
+                            LocalContext.current,
+                            emoticon.id
+                        )
+                    )
+                }
+                if (selectedTab == 1) {
+                    // 收藏表情：长按弹出「删除」，与帖子内图片长按菜单行为一致
+                    var showMenu by remember { mutableStateOf(false) }
+                    Box {
+                        Image(
+                            painter = painter,
+                            contentDescription = stringResource(
+                                id = R.string.emoticon,
+                                emoticon.name
+                            ),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .padding(8.dp)
+                                .combinedClickable(
+                                    onClick = { onEmoticonClick(emoticon) },
+                                    onLongClick = { showMenu = true }
+                                ),
+                        )
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                            modifier = Modifier.background(ExtendedTheme.colors.menuBackground)
+                        ) {
+                            DropdownMenuItem(
+                                onClick = {
+                                    showMenu = false
+                                    EmoticonManager.removeCollectedEmoticon(emoticon.id)
+                                    collectedVersion++
+                                }
+                            ) {
+                                Text(text = stringResource(id = R.string.title_delete))
+                            }
+                        }
+                    }
+                } else {
+                    Image(
+                        painter = painter,
+                        contentDescription = stringResource(
+                            id = R.string.emoticon,
+                            emoticon.name
+                        ),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .padding(8.dp)
+                            .clickable { onEmoticonClick(emoticon) },
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun EmoticonTabItem(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+        color = if (selected) ExtendedTheme.colors.primary else ExtendedTheme.colors.textSecondary,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    )
 }
 
 @Composable

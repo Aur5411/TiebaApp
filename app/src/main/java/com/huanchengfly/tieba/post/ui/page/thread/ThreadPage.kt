@@ -76,6 +76,7 @@ import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material.rememberModalBottomSheetState
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -127,6 +128,7 @@ import com.huanchengfly.tieba.post.models.ThreadHistoryInfoBean
 import com.huanchengfly.tieba.post.models.database.History
 import com.huanchengfly.tieba.post.toJson
 import com.huanchengfly.tieba.post.toastShort
+import com.huanchengfly.tieba.post.ui.common.LocalPostPicUrls
 import com.huanchengfly.tieba.post.ui.common.PbContentRender
 import com.huanchengfly.tieba.post.ui.common.PicContentRender
 import com.huanchengfly.tieba.post.ui.common.PbContentText
@@ -728,11 +730,14 @@ fun ThreadPage(
                 } else {
                     lazyListState.animateScrollToItem(1)
                 }
-            } else {
-                // 注意：普通「点回复数 / 跳到评论区」（scrollToReply=false 或没带 pid）才停在楼主正文下方第一条回复处。
-                // 直接点帖子进来时 scrollToReply=false，必须停在楼主正文，绝不能自动跳到评论区。
+            } else if (scrollToReply) {
+                // 「点回复数 / 跳到评论区」：停在楼主正文下方第一条回复。
                 lazyListState.animateScrollToItem(1)
             }
+            // 直接点帖子进来（scrollToReply == false）时不做任何滚动：
+            // 列表初始位置就是 item 0（楼主正文），往下滑才看到回复。
+            // 这里千万不能再滚到 item 1，否则一进帖就跳到评论区；
+            // 也不能对 page > 1 的翻页回调做滚动，否则用户下滑加载更多会被拽回顶部。
         }
     }
     viewModel.onEvent<ThreadUiEvent.AddFavoriteSuccess> {
@@ -2299,17 +2304,26 @@ fun PostCard(
 
                         var waterfallImages: MutableList<PicContentRender>? = null
 
-                        contentRenders.forEach { render ->
-                            if (render is PicContentRender) {
-                                if (waterfallImages == null) waterfallImages = mutableListOf()
-                                waterfallImages!!.add(render)
-                            } else {
-                                waterfallImages?.let { PicWaterfallContentRender(it) }
-                                waterfallImages = null
-                                render.Render()
+                        // 本楼层内所有图片地址，供「长按图片 -> 保存整帖图片」按设置取用
+                        val postPicUrls = contentRenders
+                            .filterIsInstance<PicContentRender>()
+                            .map { it.originUrl.ifBlank { it.picUrl } }
+                            .filter { it.isNotBlank() }
+
+                        CompositionLocalProvider(LocalPostPicUrls provides postPicUrls) {
+                            // 注意：这里必须用 for 循环，普通 forEach 的 lambda 不是 @Composable 上下文
+                            for (render in contentRenders) {
+                                if (render is PicContentRender) {
+                                    if (waterfallImages == null) waterfallImages = mutableListOf()
+                                    waterfallImages!!.add(render)
+                                } else {
+                                    waterfallImages?.let { PicWaterfallContentRender(it) }
+                                    waterfallImages = null
+                                    render.Render()
+                                }
                             }
+                            waterfallImages?.let { PicWaterfallContentRender(it) }
                         }
-                        waterfallImages?.let { PicWaterfallContentRender(it) }
                     }
 
                     if (showSubPosts && post.sub_post_number > 0 && subPosts.isNotEmpty() && !immersiveMode) {

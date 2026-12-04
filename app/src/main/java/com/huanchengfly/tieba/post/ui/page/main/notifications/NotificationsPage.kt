@@ -1,8 +1,13 @@
 package com.huanchengfly.tieba.post.ui.page.main.notifications
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Tab
 import androidx.compose.material.Text
@@ -14,22 +19,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsListPage
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsType
 import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
+import com.huanchengfly.tieba.post.ui.widgets.compose.LoginTipScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.TabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
-import com.huanchengfly.tieba.post.ui.widgets.compose.accountNavIconIfCompact
+import com.huanchengfly.tieba.post.ui.widgets.compose.toolboxAccountNavIconIfCompact
+import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.ramcosta.composedestinations.annotation.DeepLink
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -98,15 +108,24 @@ fun NotificationsPage(
             },
             modifier = Modifier.fillMaxSize(),
         ) { paddingValues ->
-            LazyLoadHorizontalPager(
-                state = pagerState,
-                contentPadding = paddingValues,
-                key = { pages[it].first },
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.Top,
-                userScrollEnabled = true,
-            ) {
-                pages[it].second()
+            if (!AccountUtil.isLoggedIn()) {
+                NotificationsLoginTip(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    onLogin = { navigator.navigate(LoginPageDestination) }
+                )
+            } else {
+                LazyLoadHorizontalPager(
+                    state = pagerState,
+                    contentPadding = paddingValues,
+                    key = { pages[it].first },
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.Top,
+                    userScrollEnabled = true,
+                ) {
+                    pages[it].second()
+                }
             }
         }
     }
@@ -135,7 +154,7 @@ fun NotificationsPage(
         topBar = {
             Toolbar(
                 title = stringResource(id = R.string.title_notifications),
-                navigationIcon = accountNavIconIfCompact(),
+                navigationIcon = toolboxAccountNavIconIfCompact(navigator),
                 actions = {
                     ActionItem(
                         icon = Icons.Rounded.Search,
@@ -173,15 +192,36 @@ fun NotificationsPage(
         },
         modifier = Modifier.fillMaxSize(),
     ) { paddingValues ->
-        LazyLoadHorizontalPager(
-            state = pagerState,
-            contentPadding = paddingValues,
-            key = { pages[it].first },
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.Top,
-            userScrollEnabled = true,
-        ) {
-            pages[it].second()
+        if (!AccountUtil.isLoggedIn()) {
+            NotificationsLoginTip(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                onLogin = { navigator.navigate(LoginPageDestination) }
+            )
+        } else {
+            LazyLoadHorizontalPager(
+                state = pagerState,
+                contentPadding = paddingValues,
+                key = { pages[it].first },
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.Top,
+                userScrollEnabled = true,
+            ) {
+                pages[it].second()
+            }
         }
     }
+}
+
+@Composable
+private fun NotificationsLoginTip(
+    modifier: Modifier = Modifier,
+    onLogin: () -> Unit,
+) {
+    // 与「进吧」的未登录提示保持完全一致（宇航员动画 + 你尚未登录 + 去登录）
+    LoginTipScreen(
+        onLogin = onLogin,
+        modifier = modifier,
+    )
 }

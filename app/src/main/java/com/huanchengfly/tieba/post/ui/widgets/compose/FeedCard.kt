@@ -97,6 +97,7 @@ import com.huanchengfly.tieba.post.utils.EmoticonUtil.emoticonString
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
+import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -763,8 +764,17 @@ fun FeedCard(
     onClickUser: (User) -> Unit = {},
     onClickForum: (SimpleForum) -> Unit = {},
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
+    onClickShare: ((ThreadInfo) -> Unit)? = null,
     dislikeAction: @Composable () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val shareAction = onClickShare ?: {
+        TiebaUtil.shareText(
+            context,
+            "https://tieba.baidu.com/p/${it.threadId}",
+            it.title,
+        )
+    }
     Card(
         header = {
             val author = remember(item) { item.getNullableImmutable { author } }
@@ -812,7 +822,7 @@ fun FeedCard(
             Row(modifier = Modifier.fillMaxWidth()) {
                 ThreadShareBtn(
                     shareNum = item.get { shareNum }.toString(),
-                    onClick = {},
+                    onClick = { shareAction(item.get()) },
                     modifier = Modifier.weight(1f)
                 )
 
@@ -847,7 +857,16 @@ fun FeedCard(
     onClickUser: (id: Long) -> Unit = {},
     onClickForum: (name: String) -> Unit = {},
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
+    onClickShare: ((ThreadBean) -> Unit)? = null,
 ) {
+    val context = LocalContext.current
+    val shareAction = onClickShare ?: {
+        TiebaUtil.shareText(
+            context,
+            "https://tieba.baidu.com/p/${it.threadInfo.threadId}",
+            it.threadInfo.title,
+        )
+    }
     Card(
         header = {
             UserHeader(
@@ -883,7 +902,7 @@ fun FeedCard(
             Row(modifier = Modifier.fillMaxWidth()) {
                 ThreadShareBtn(
                     shareNum = item.get { threadInfo.shareNum }.toString(),
-                    onClick = {},
+                    onClick = { shareAction(item.get()) },
                     modifier = Modifier.weight(1f)
                 )
 
@@ -916,7 +935,16 @@ fun FeedCard(
     onClickUser: (id: Long) -> Unit = {},
     onClickForum: (name: String) -> Unit = {},
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
+    onClickShare: ((PostInfoList) -> Unit)? = null,
 ) {
+    val context = LocalContext.current
+    val shareAction = onClickShare ?: {
+        TiebaUtil.shareText(
+            context,
+            "https://tieba.baidu.com/p/${it.thread_id}",
+            it.title,
+        )
+    }
     Card(
         header = {
             UserHeader(
@@ -969,7 +997,7 @@ fun FeedCard(
             Row(modifier = Modifier.fillMaxWidth()) {
                 ThreadShareBtn(
                     shareNum = item.get { share_num }.toString(),
-                    onClick = {},
+                    onClick = { shareAction(item.get()) },
                     modifier = Modifier.weight(1f)
                 )
 

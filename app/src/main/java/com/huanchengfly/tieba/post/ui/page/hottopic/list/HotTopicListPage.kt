@@ -38,8 +38,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.Scaffold
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.protos.topicList.NewTopicList
+import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
+import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
+import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.OrangeA700
 import com.huanchengfly.tieba.post.ui.common.theme.compose.RedA700
@@ -189,58 +192,116 @@ fun HotTopicListPage(
             )
         },
     ) { contentPaddings ->
-        val pullRefreshState = rememberPullRefreshState(
-            refreshing = isRefreshing,
-            onRefresh = { viewModel.send(HotTopicListUiIntent.Load) }
-        )
-        Box(
+        HotTopicListContent(
+            viewModel = viewModel,
+            isRefreshing = isRefreshing,
+            topicList = topicList,
+            navigator = navigator,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(contentPaddings)
-                .pullRefresh(pullRefreshState)
+        )
+    }
+}
+
+/**
+ * 热榜列表主体，不含 Toolbar。
+ *
+ * 单独抽出来，是为了能嵌进动态页当作一个页签用（见 [HotTopicTabPage]）；
+ * 独立的热榜页 [HotTopicListPage] 只是给它套了一层带返回按钮的 Scaffold。
+ */
+@OptIn(ExperimentalMaterialApi::class)
+@Composable
+internal fun HotTopicListContent(
+    viewModel: HotTopicListViewModel,
+    isRefreshing: Boolean,
+    topicList: List<NewTopicList>,
+    navigator: DestinationsNavigator,
+    modifier: Modifier = Modifier,
+) {
+    val pullRefreshState = rememberPullRefreshState(
+        refreshing = isRefreshing,
+        onRefresh = { viewModel.send(HotTopicListUiIntent.Load) }
+    )
+    Box(
+        modifier = modifier.pullRefresh(pullRefreshState)
+    ) {
+        MyLazyColumn(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(16.dp)
         ) {
-            MyLazyColumn(
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(16.dp)
-            ) {
-                itemsIndexed(
-                    items = topicList,
-                    key = { _, item -> item.topic_id },
-                ) { index, item ->
-                    if (index < 3) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                                .debounceClickable(onClick =  {
-                                    navigator.navigate(TopicDetailPageDestination(item.topic_id, item.topic_name))
-                                }),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            TopicImage(index = index, imageUri = item.topic_image)
-                            TopicBody(index = index, item = item)
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .debounceClickable(onClick =  {
-                                    navigator.navigate(TopicDetailPageDestination(item.topic_id, item.topic_name))
-                                }),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            TopicImage(index = index, imageUri = item.topic_image)
-                            TopicBody(index = index, item = item)
-                        }
+            itemsIndexed(
+                items = topicList,
+                key = { _, item -> item.topic_id },
+            ) { index, item ->
+                if (index < 3) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .debounceClickable(onClick = {
+                                navigator.navigate(TopicDetailPageDestination(item.topic_id, item.topic_name))
+                            }),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TopicImage(index = index, imageUri = item.topic_image)
+                        TopicBody(index = index, item = item)
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .debounceClickable(onClick = {
+                                navigator.navigate(TopicDetailPageDestination(item.topic_id, item.topic_name))
+                            }),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TopicImage(index = index, imageUri = item.topic_image)
+                        TopicBody(index = index, item = item)
                     }
                 }
             }
+        }
 
-            PullRefreshIndicator(
-                refreshing = isRefreshing,
-                state = pullRefreshState,
-                modifier = Modifier.align(Alignment.TopCenter),
-                backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
-                contentColor = ExtendedTheme.colors.primary,
-            )
+        PullRefreshIndicator(
+            refreshing = isRefreshing,
+            state = pullRefreshState,
+            modifier = Modifier.align(Alignment.TopCenter),
+            backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
+            contentColor = ExtendedTheme.colors.primary,
+        )
+    }
+}
+
+/**
+ * 嵌在动态页里的热榜页签，自带 ViewModel，首次组合即加载。
+ */
+@OptIn(ExperimentalMaterialApi::class)
+@Composable
+fun HotTopicTabPage() {
+    val viewModel: HotTopicListViewModel = pageViewModel<HotTopicListUiIntent, HotTopicListViewModel>(
+        listOf(HotTopicListUiIntent.Load)
+    )
+    val navigator = LocalNavigator.current
+    val isRefreshing by viewModel.uiState.collectPartialAsState(
+        prop1 = HotTopicListUiState::isRefreshing,
+        initial = false
+    )
+    val topicList by viewModel.uiState.collectPartialAsState(
+        prop1 = HotTopicListUiState::topicList,
+        initial = emptyList()
+    )
+    // 底部导航「动态」被重复点击时会发 Refresh("home")，由 ExplorePage 转发到当前页签的 id。
+    onGlobalEvent<GlobalEvent.Refresh>(
+        filter = { it.key == "hot" }
+    ) {
+        if (!isRefreshing) {
+            viewModel.send(HotTopicListUiIntent.Load)
         }
     }
+    HotTopicListContent(
+        viewModel = viewModel,
+        isRefreshing = isRefreshing,
+        topicList = topicList,
+        navigator = navigator,
+        modifier = Modifier.fillMaxSize(),
+    )
 }

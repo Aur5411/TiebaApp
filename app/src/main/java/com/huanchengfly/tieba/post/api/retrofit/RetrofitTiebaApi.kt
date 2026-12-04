@@ -161,8 +161,7 @@ object RetrofitTiebaApi {
         )
     }
 
-    val MINI_TIEBA_API: MiniTiebaApi by lazy {
-        createJsonApi<MiniTiebaApi>(
+    val MINI_TIEBA_API: MiniTiebaApi by lazy {        createJsonApi<MiniTiebaApi>(
             "http://c.tieba.baidu.com/",
             defaultCommonHeaderInterceptor,
             CommonHeaderInterceptor(

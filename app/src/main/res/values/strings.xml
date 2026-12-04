@@ -672,4 +672,36 @@
     <string name="release_to_load_latest_posts">松开加载最新回复</string>
     <string name="pull_to_load_latest_posts">继续上拉加载最新回复</string>
     <string name="settings_home_page_show_history_forum">首页显示最近逛的吧</string>
+    <!-- 1.8.7 保存图片 / 表情 / 私信 -->
+    <string name="menu_add_to_emoticon">添加到表情</string>
+    <string name="menu_save_picture">保存图片</string>
+    <string name="menu_save_original_picture">保存原图</string>
+    <string name="toast_saving_pictures">正在保存 %1$d 张图片…</string>
+    <string name="toast_saved_pictures">已保存 %1$d 张图片</string>
+    <string name="toast_add_to_emoticon_success">已添加到表情</string>
+    <string name="toast_add_to_emoticon_failed">添加表情失败</string>
+    <string name="title_emoticon_default">默认表情</string>
+    <string name="title_emoticon_collected">收藏表情</string>
+    <string name="title_emoticon_collected_empty">还没有收藏的表情，长按帖子里的图片即可添加</string>
+    <string name="title_add">添加</string>
+    <string name="title_oksign_blacklist">签到黑名单</string>
+    <string name="summary_oksign_blacklist">名单里的吧在自动签到时会被跳过</string>
+    <string name="tip_oksign_blacklist_empty">还没有添加任何吧</string>
+    <string name="hint_oksign_blacklist_add">输入吧名</string>
+    <string name="toast_oksign_blacklist_exists">该吧已在名单中</string>
+    <string name="title_settings_main_nav">底部导航</string>
+    <string name="summary_settings_main_nav">选择要显示的入口，可拖动调整顺序</string>
+    <string name="title_settings_main_nav_hide">隐藏底部导航</string>
+    <string name="summary_settings_main_nav_hide">全部隐藏后可从动态页右上角进入设置</string>
+    <string name="title_settings_explore_tabs">动态页顶部页签</string>
+    <string name="summary_settings_explore_tabs">隐藏不想看到的页签</string>
+    <string name="summary_settings_main_nav_position">当前第 %1$d 位</string>
+    <string name="title_settings_explore_hide_tabs">隐藏动态页页签</string>
+    <string name="title_settings_home_refresh_fab">首页刷新悬浮按钮</string>
+    <string name="summary_settings_home_refresh_fab">在动态页右下角显示刷新按钮</string>
+    <string name="tip_settings_main_nav_empty">已全部隐藏，可从动态页右上角进入设置</string>
+    <string name="title_settings_main_nav_show">显示的入口</string>
+    <string name="summary_settings_main_nav_move_up">上移</string>
+    <string name="summary_settings_main_nav_move_down">下移</string>
+    <string name="menu_save_thread_picture">保存帖子图片</string>
 </resources>

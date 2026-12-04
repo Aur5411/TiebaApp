@@ -1,5 +1,9 @@
 package com.huanchengfly.tieba.post.ui.common
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -14,13 +18,19 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.material.DropdownMenu
+import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.LocalTextStyle
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -43,9 +53,15 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.panpf.sketch.compose.AsyncImage
+import com.github.panpf.sketch.request.DownloadRequest
+import com.github.panpf.sketch.request.DownloadResult
+import com.github.panpf.sketch.request.execute
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
 import com.huanchengfly.tieba.post.models.PhotoViewData
+import com.huanchengfly.tieba.post.toastShort
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.menuBackground
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
@@ -53,9 +69,15 @@ import com.huanchengfly.tieba.post.ui.page.destinations.WebViewPageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmoticonText
 import com.huanchengfly.tieba.post.ui.widgets.compose.NetworkImage
 import com.huanchengfly.tieba.post.ui.widgets.compose.VoicePlayer
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
+import com.huanchengfly.tieba.post.utils.EmoticonManager
 import com.huanchengfly.tieba.post.utils.EmoticonUtil.emoticonString
+import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.launchUrl
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Stable
 interface PbContentRender {
@@ -66,6 +88,14 @@ interface PbContentRender {
         return buildAnnotatedString {}
     }
 }
+
+/**
+ * 当前帖子（楼层）里所有图片的地址，供「长按图片 -> 保存帖内全部图片」使用。
+ *
+ * 由渲染方（ThreadPage / SubPostsPage 等）provide；没有 provide 时回退为空列表，
+ * 此时保存行为退化为只保存长按的那一张，不会出错。
+ */
+val LocalPostPicUrls = staticCompositionLocalOf<List<String>> { emptyList() }
 
 @Stable
 data class TextContentRender(
@@ -141,25 +171,21 @@ data class PicContentRender(
             if (LocalWindowSizeClass.current.widthSizeClass == WindowWidthSizeClass.Compact) 1f else 0.5f
         val context = LocalContext.current
 
-        NetworkImage(
-            imageUri = picUrl,
-            contentDescription = stringResource(id = R.string.desc_image),
+        PictureWithLongClickMenu(
+            render = this,
             modifier = Modifier
                 .focusable()
                 .clip(RoundedCornerShape(context.appPreferences.radius.dp))
                 .fillMaxWidth(widthFraction)
                 .aspectRatio(width * 1f / height),
-            photoViewData = photoViewData,
-            contentScale = ContentScale.Crop
         )
     }
 
     @Composable
     fun FullWidthRender() {
         val context = LocalContext.current
-        NetworkImage(
-            imageUri = picUrl,
-            contentDescription = stringResource(id = R.string.desc_image),
+        PictureWithLongClickMenu(
+            render = this,
             modifier = Modifier
                 .focusable()
                 .clip(RoundedCornerShape(context.appPreferences.radius.dp))
@@ -168,8 +194,6 @@ data class PicContentRender(
                     if (width > 0 && height > 0) width * 1f / height
                     else 1f
                 ),
-            photoViewData = photoViewData,
-            contentScale = ContentScale.Crop
         )
     }
 
@@ -177,6 +201,110 @@ data class PicContentRender(
         return "[图片]"
     }
 }
+
+/**
+ * 帖子内图片 + 长按菜单：添加到表情 / 保存图片 / 保存为原图。
+ *
+ * 长按手势由 [NetworkImage] 的 onLongClick 触发（它内部已经接管了 pointerInput），
+ * 这里只负责把 DropdownMenu 挂在图片上并处理三个动作。
+ */
+@Composable
+private fun PictureWithLongClickMenu(
+    render: PicContentRender,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val menuState = rememberMenuState()
+    val postPicUrls = LocalPostPicUrls.current
+
+    Box(modifier = modifier) {
+        NetworkImage(
+            imageUri = render.picUrl,
+            contentDescription = stringResource(id = R.string.desc_image),
+            modifier = Modifier.fillMaxWidth(),
+            photoViewData = render.photoViewData,
+            contentScale = ContentScale.Crop,
+            onLongClick = { menuState.expanded = true }
+        )
+
+        DropdownMenu(
+            expanded = menuState.expanded,
+            onDismissRequest = { menuState.expanded = false },
+            modifier = Modifier.background(ExtendedTheme.colors.menuBackground)
+        ) {
+            DropdownMenuItem(
+                onClick = {
+                    menuState.expanded = false
+                    coroutineScope.launch {
+                        val bitmap = loadBitmapFromUrl(context, render.picUrl)
+                        val result =
+                            bitmap?.let { EmoticonManager.addCollectedEmoticon(it) }
+                        context.toastShort(
+                            if (result != null) R.string.toast_add_to_emoticon_success
+                            else R.string.toast_add_to_emoticon_failed
+                        )
+                    }
+                }
+            ) {
+                Text(text = stringResource(id = R.string.menu_add_to_emoticon))
+            }
+            DropdownMenuItem(
+                onClick = {
+                    menuState.expanded = false
+                    ImageUtil.download(context, render.picUrl)
+                }
+            ) {
+                Text(text = stringResource(id = R.string.menu_save_picture))
+            }
+            if (render.originUrl.isNotBlank() && render.originUrl != render.picUrl) {
+                DropdownMenuItem(
+                    onClick = {
+                        menuState.expanded = false
+                        ImageUtil.download(context, render.originUrl.ifBlank { render.picUrl })
+                    }
+                ) {
+                    Text(text = stringResource(id = R.string.menu_save_original_picture))
+                }
+            }
+            // 保存整帖图片：独立菜单项，不再受设置开关控制，也不再改变上面两项的行为
+            if (postPicUrls.size > 1) {
+                DropdownMenuItem(
+                    onClick = {
+                        menuState.expanded = false
+                        saveThreadPictures(context, postPicUrls)
+                    }
+                ) {
+                    Text(text = stringResource(id = R.string.menu_save_thread_picture))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 保存整帖图片：把当前帖子内所有图片（去重后）一起存下来。
+ */
+private fun saveThreadPictures(context: Context, postPicUrls: List<String>) {
+    val urls = postPicUrls.distinct()
+    if (urls.isEmpty()) return
+    context.toastShort(context.getString(R.string.toast_saving_pictures, urls.size))
+    ImageUtil.downloadAll(context, urls)
+}
+
+private suspend fun loadBitmapFromUrl(context: Context, url: String): Bitmap? =
+    withContext(Dispatchers.IO) {
+        runCatching {
+            val result = DownloadRequest(context, url).execute()
+            if (result is DownloadResult.Success) {
+                result.data.data.newInputStream().use { inputStream ->
+                    BitmapFactory.decodeStream(inputStream)
+                }
+            } else {
+                null
+            }
+        }.getOrNull()
+    }
 
 @Stable
 data class VoiceContentRender(

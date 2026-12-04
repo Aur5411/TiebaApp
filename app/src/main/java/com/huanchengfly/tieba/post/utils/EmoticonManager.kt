@@ -126,6 +126,10 @@ object EmoticonManager {
     private val drawableCache: MutableMap<String, Drawable> = mutableMapOf()
     private val coroutineScope: CoroutineScope = CoroutineScope(Dispatchers.IO)
 
+    // 用户自己收藏的表情，独立于贴吧官方表情列表，单独缓存文件
+    private val collectedIds: MutableList<String> = mutableListOf()
+    private val collectedMapping: MutableMap<String, String> = mutableMapOf()
+
     fun getEmoticonInlineContent(
         sizePx: Float
     ): Map<String, InlineTextContent> {
@@ -171,7 +175,11 @@ object EmoticonManager {
         } else {
             emoticonMapping.putAll(emoticonCache.mapping)
         }
+        val collectedCache = getCollectedEmoticonDataCache()
+        collectedIds.addAll(collectedCache.ids)
+        collectedMapping.putAll(collectedCache.mapping)
         updateCache()
+        updateCollectedCache()
         coroutineScope.launch {
             withContext(Dispatchers.IO) {
                 runCatching { fetchEmoticons(context) }
@@ -190,6 +198,41 @@ object EmoticonManager {
                 )
             }
         }
+    }
+
+    private fun updateCollectedCache() {
+        runCatching {
+            val cacheFile = getCollectedEmoticonCacheFile()
+            if (cacheFile.exists() || cacheFile.createNewFile()) {
+                FileUtil.writeFile(
+                    cacheFile,
+                    EmoticonCache(collectedIds, collectedMapping).toJson(),
+                    false
+                )
+            }
+        }
+    }
+
+    private fun getCollectedEmoticonDataCache(): EmoticonCache {
+        return runCatching {
+            getCollectedEmoticonCacheFile().takeIf { it.exists() }
+                ?.fromJson<EmoticonCache>()
+        }.getOrNull() ?: EmoticonCache()
+    }
+
+    // 收藏表情属于用户数据，不能放 cacheDir（会被系统清理），单独放 filesDir
+    private fun getCollectedEmoticonDir(): File {
+        return File(getContext().filesDir, "collected_emoticon").apply {
+            if (!exists()) mkdirs()
+        }
+    }
+
+    private fun getCollectedEmoticonCacheFile(): File {
+        return File(getContext().filesDir, "collected_emoticon_cache")
+    }
+
+    private fun getCollectedEmoticonFile(id: String): File {
+        return File(getCollectedEmoticonDir(), "$id.png")
     }
 
     private fun getContext(): Context {
@@ -251,6 +294,107 @@ object EmoticonManager {
 
     fun getEmoticonIdByName(name: String): String? {
         return emoticonMapping[name]
+    }
+
+    /**
+     * 全部收藏表情。名称优先用“调用方登记的备注名”，没有则用 id。
+     */
+    fun getAllCollectedEmoticon(): List<Emoticon> {
+        return collectedIds.map { id ->
+            Emoticon(
+                id = id,
+                name = collectedMapping.entries.firstOrNull { it.value == id }?.key ?: id
+            )
+        }
+    }
+
+    fun getCollectedEmoticonDrawable(context: Context, id: String?): Drawable? {
+        if (id == null) {
+            return null
+        }
+        val cacheKey = "collected_$id"
+        drawableCache[cacheKey]?.let { return it }
+        val file = getCollectedEmoticonFile(id)
+        if (!file.exists()) {
+            return null
+        }
+        return BitmapDrawable(
+            getContext().resources,
+            file.inputStream()
+        ).also { drawableCache[cacheKey] = it }
+    }
+
+    fun getCollectedEmoticonUri(id: String?): String {
+        id ?: return ""
+        val file = getCollectedEmoticonFile(id)
+        if (!file.exists()) {
+            return ""
+        }
+        return newFileUri(file)
+    }
+
+    @Composable
+    fun rememberCollectedEmoticonPainter(id: String): Painter {
+        val context = LocalContext.current
+        val drawable = remember(id, collectedIds.size) {
+            getCollectedEmoticonDrawable(context, id)
+        }
+        return rememberDrawablePainter(drawable = drawable)
+    }
+
+    @Composable
+    fun rememberCollectedEmoticonUri(id: String): String {
+        return remember(id, collectedIds.size) { getCollectedEmoticonUri(id) }
+    }
+
+    private fun newCollectedId(): String {
+        var index = collectedIds.size + 1
+        while (collectedIds.contains("collected_emoticon_$index")) {
+            index++
+        }
+        return "collected_emoticon_$index"
+    }
+
+    /**
+     * 把一张图片存成收藏表情。[name] 为空时自动命名。
+     *
+     * @return 成功返回表情 id，失败返回 null。
+     */
+    suspend fun addCollectedEmoticon(bitmap: Bitmap, name: String? = null): Emoticon? {
+        return runCatching {
+            val id = newCollectedId()
+            val file = getCollectedEmoticonFile(id)
+            ImageUtil.bitmapToFile(bitmap, file, Bitmap.CompressFormat.PNG)
+            val finalName = name?.takeIf { it.isNotBlank() }
+                ?: App.INSTANCE.getString(R.string.title_emoticon_collected)
+                    .plus(id.substringAfterLast('_'))
+            collectedIds.add(id)
+            collectedMapping[finalName] = id
+            updateCollectedCache()
+            Emoticon(id = id, name = finalName)
+        }.getOrNull()
+    }
+
+    fun removeCollectedEmoticon(id: String) {
+        val removed = collectedIds.remove(id)
+        collectedMapping.entries.removeAll { it.value == id }
+        runCatching { getCollectedEmoticonFile(id).delete() }
+        drawableCache.remove("collected_$id")
+        if (removed) {
+            coroutineScope.launch { updateCollectedCache() }
+        }
+    }
+
+    fun isCollectedEmoticon(id: String): Boolean = collectedIds.contains(id)
+
+    /**
+     * 收藏表情的本地图片路径。
+     *
+     * 收藏表情不是官方表情，服务端不认识 `#(名字)` 这种写法，必须以图片
+     * （`#(pic,picId,w,h)`）的形式发出去，所以回复时需要拿到原图路径去上传。
+     */
+    fun getCollectedEmoticonPath(id: String): String? {
+        return getCollectedEmoticonFile(id).takeIf { it.exists() }?.absolutePath
     }
 
     private fun getEmoticonNameById(id: String): String? {

@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.utils
 
 import com.huanchengfly.tieba.post.api.models.MessageListBean
+import androidx.compose.runtime.mutableStateOf
 import com.huanchengfly.tieba.post.api.models.protos.Post
 import com.huanchengfly.tieba.post.api.models.protos.SubPostList
 import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
@@ -14,6 +15,15 @@ import java.util.regex.Pattern
 
 object BlockManager {
     private val blockList: MutableList<Block> = mutableListOf()
+
+    /**
+     * 黑名单版本号。任何增删都会自增，Compose 侧读它即可在黑名单变化时刷新
+     * （例如「私信列表中隐藏已拉黑用户」需要跨页面生效）。
+     */
+    private val versionState = mutableStateOf(0)
+
+    val version: Int
+        get() = versionState.value
 
     val blackList: List<Block>
         get() = blockList.filter { it.category == Block.CATEGORY_BLACK_LIST }
@@ -43,6 +53,7 @@ object BlockManager {
         val id = DatabaseUtil.insertBlock(block)
         val savedBlock = block.copy(id = id)
         blockList.add(savedBlock)
+        versionState.value++
         return savedBlock
     }
 
@@ -54,6 +65,7 @@ object BlockManager {
             val id = DatabaseUtil.insertBlock(block)
             val savedBlock = block.copy(id = id)
             blockList.add(savedBlock)
+            versionState.value++
             callback?.invoke(true)
         }
     }
@@ -61,10 +73,12 @@ object BlockManager {
     suspend fun removeBlock(id: Long) {
         DatabaseUtil.deleteBlockById(id)
         blockList.removeAll { it.id == id }
+        versionState.value++
     }
 
     suspend fun init() {
         blockList.addAll(DatabaseUtil.getAllBlocks())
+        versionState.value++
     }
 
     private fun matchesKeyword(block: Block, content: String): Boolean =

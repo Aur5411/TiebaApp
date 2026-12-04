@@ -229,11 +229,14 @@ fun NetworkImage(
     contentScale: ContentScale = ContentScale.Fit,
     skipNetworkCheck: Boolean = false,
     enablePreview: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
 
     var shouldLoad by remember { mutableStateOf(shouldLoadImage(context, skipNetworkCheck)) }
-    val enableClick = remember(photoViewData, shouldLoad) { photoViewData != null || !shouldLoad }
+    val enableClick = remember(photoViewData, shouldLoad, onLongClick) {
+        photoViewData != null || !shouldLoad || onLongClick != null
+    }
 
     val colorMask =
         if (ExtendedTheme.colors.isNightMode && context.appPreferences.imageDarkenWhenNightMode) {
@@ -282,11 +285,15 @@ fun NetworkImage(
 
     Box(
         modifier = Modifier
-            .pointerInput(enableClick) {
+            .pointerInput(enableClick, onLongClick) {
                 if (enableClick) {
                     detectTapGestures(
                         onLongPress = {
-                            isLongPressing = true
+                            if (onLongClick != null) {
+                                onLongClick.invoke()
+                            } else {
+                                isLongPressing = true
+                            }
                         },
                         onPress = {
                             tryAwaitRelease()

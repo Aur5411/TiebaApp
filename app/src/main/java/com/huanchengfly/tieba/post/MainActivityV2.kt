@@ -584,6 +584,8 @@ class MainActivityV2 : BaseComposeActivity() {
 }
 
 private object TiebaNavHostDefaults {
+    // 恢复上游的滑动转场：之前为了「进帖提速」改成 120ms 纯淡入淡出，
+    // 结果页面切换太快、加载中的纸飞机动画几乎看不到，现在还原成 spring + 横向滑动。
     private val AnimationSpec = spring(
         stiffness = Spring.StiffnessMediumLow,
         visibilityThreshold = IntOffset.VisibilityThreshold

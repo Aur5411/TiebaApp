@@ -128,6 +128,34 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
 
     var defaultStart by DataStoreDelegates.int(defaultValue = 0)
 
+    // ---- 动态页（首页）顶部 Tab 显示控制 ----
+    var hideExplorePersonalized by DataStoreDelegates.boolean(defaultValue = false, key = "hide_explore_personalized")
+    var hideExploreConcern by DataStoreDelegates.boolean(defaultValue = false, key = "hide_explore_concern")
+    var hideExploreSearchUser by DataStoreDelegates.boolean(defaultValue = false, key = "hide_explore_search_user")
+
+    /**
+     * 底部导航的完整顺序，永远保存四项，上下移动只改这个值。
+     */
+    var mainNavOrder by DataStoreDelegates.string(defaultValue = "home,explore,notification,user", key = "main_nav_order")
+
+    /**
+     * 底部导航里被隐藏的 id（逗号分隔）。
+     * 隐藏只写这里，不动 [mainNavOrder] 里的排列，
+     * 所以全部隐藏后重新打开，顺序仍然是用户之前设定的那个顺序。
+     */
+    var mainNavHidden by DataStoreDelegates.string(defaultValue = "", key = "main_nav_hidden")
+
+    /**
+     * 动态页（首页）右下角的刷新悬浮按钮，默认关闭。
+     */
+    var homeRefreshFab by DataStoreDelegates.boolean(defaultValue = false, key = "home_refresh_fab")
+
+    /**
+     * 签到黑名单，逗号分隔的吧名。
+     * 命中名单的吧在自动签到时直接跳过，避免被封禁的吧每次都尝试签到报错。
+     */
+    var oksignBlacklist by DataStoreDelegates.string(defaultValue = "", key = "oksign_blacklist")
+
     var hideForumIntroAndStat by DataStoreDelegates.boolean(defaultValue = false)
 
     var incognitoMode by DataStoreDelegates.boolean(defaultValue = false)

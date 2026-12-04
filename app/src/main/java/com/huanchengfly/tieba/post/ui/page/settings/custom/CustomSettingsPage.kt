@@ -43,6 +43,7 @@ import com.huanchengfly.tieba.post.ui.common.prefs.PrefsScreen
 import com.huanchengfly.tieba.post.ui.common.prefs.widgets.ListPref
 import com.huanchengfly.tieba.post.ui.common.prefs.widgets.SwitchPref
 import com.huanchengfly.tieba.post.ui.common.prefs.widgets.TextPref
+import com.huanchengfly.tieba.post.ui.page.destinations.MainNavSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
@@ -100,6 +101,24 @@ fun CustomSettingsPage(
                     },
                     onClick = {
                         context.goToActivity<AppFontSizeActivity>()
+                    }
+                )
+            }
+            prefsItem {
+                TextPref(
+                    title = stringResource(id = R.string.title_settings_main_nav),
+                    summary = stringResource(id = R.string.summary_settings_main_nav),
+                    leadingIcon = {
+                        LeadingIcon {
+                            AvatarIcon(
+                                icon = Icons.Outlined.ViewAgenda,
+                                size = Sizes.Small,
+                                contentDescription = null,
+                            )
+                        }
+                    },
+                    onClick = {
+                        navigator.navigate(MainNavSettingsPageDestination)
                     }
                 )
             }
