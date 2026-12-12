@@ -23,7 +23,7 @@ import dagger.hilt.components.SingletonComponent
         SearchHistory::class,
         SearchPostHistory::class,
     ],
-    version = 40,
+    version = 42,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

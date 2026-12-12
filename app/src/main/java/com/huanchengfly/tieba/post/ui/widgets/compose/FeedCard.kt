@@ -206,7 +206,6 @@ fun UserHeader(
     )
 }
 
-
 @Composable
 fun Card(
     modifier: Modifier = Modifier,
@@ -844,7 +843,6 @@ fun FeedCard(
         modifier = modifier,
     )
 }
-
 
 @Composable
 @JvmName("FeedCardForThreadBean")

@@ -65,6 +65,7 @@
     <string name="title_at_me">提到我的</string>
     <string name="text_message_list_item_reply_my_thread">回复我的主题：%1$s</string>
     <string name="title_reply_me">回复我的</string>
+    <string name="title_like_me">赞我的</string>
     <string name="title_send_to_desktop">发送到桌面</string>
     <string name="toast_send_to_desktop_success">已尝试发送快捷方式</string>
     <string name="toast_send_to_desktop_failed">快捷方式创建失败：%1$s</string>
@@ -649,6 +650,8 @@
     <string name="title_user_hide_post">该用户已隐藏动态</string>
     <string name="menu_add_user_to_black_list">添加到黑名单</string>
     <string name="ban_interact">拉黑</string>
+    <string name="tip_block_confirm">确定要拉黑「%1$s」吗？拉黑后，TA将不能再关注你或与你互动。</string>
+    <string name="tip_block_already">「%1$s」已在黑名单中。</string>
     <string name="toast_ban_interact_failed">更改拉黑配置失败 %1$s</string>
     <string name="btn_block">屏蔽选项</string>
     <string name="text_god_verify">%s领域大神</string>
@@ -672,7 +675,7 @@
     <string name="release_to_load_latest_posts">松开加载最新回复</string>
     <string name="pull_to_load_latest_posts">继续上拉加载最新回复</string>
     <string name="settings_home_page_show_history_forum">首页显示最近逛的吧</string>
-    <!-- 1.8.7 保存图片 / 表情 / 私信 -->
+    <!-- 1.8.7 保存图片 / 表情 -->
     <string name="menu_add_to_emoticon">添加到表情</string>
     <string name="menu_save_picture">保存图片</string>
     <string name="menu_save_original_picture">保存原图</string>
@@ -691,17 +694,14 @@
     <string name="toast_oksign_blacklist_exists">该吧已在名单中</string>
     <string name="title_settings_main_nav">底部导航</string>
     <string name="summary_settings_main_nav">选择要显示的入口，可拖动调整顺序</string>
-    <string name="title_settings_main_nav_hide">隐藏底部导航</string>
-    <string name="summary_settings_main_nav_hide">全部隐藏后可从动态页右上角进入设置</string>
     <string name="title_settings_explore_tabs">动态页顶部页签</string>
     <string name="summary_settings_explore_tabs">隐藏不想看到的页签</string>
     <string name="summary_settings_main_nav_position">当前第 %1$d 位</string>
-    <string name="title_settings_explore_hide_tabs">隐藏动态页页签</string>
     <string name="title_settings_home_refresh_fab">首页刷新悬浮按钮</string>
     <string name="summary_settings_home_refresh_fab">在动态页右下角显示刷新按钮</string>
     <string name="tip_settings_main_nav_empty">已全部隐藏，可从动态页右上角进入设置</string>
-    <string name="title_settings_main_nav_show">显示的入口</string>
     <string name="summary_settings_main_nav_move_up">上移</string>
     <string name="summary_settings_main_nav_move_down">下移</string>
     <string name="menu_save_thread_picture">保存帖子图片</string>
+    <string name="tip_blocked_user_hidden">已加入黑名单</string>
 </resources>

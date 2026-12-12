@@ -13,14 +13,6 @@ import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.huanchengfly.tieba.post.R
 
-/**
- * 统一的未登录提示页。
- *
- * 与首页「关注」空态（HomePage.EmptyScreen 的未登录分支）完全一致：
- * 宇航员 Lottie + 「你还未登录」+ 说明文字 + 「去登录」按钮。
- *
- * 消息页、私信页等需要登录的入口统一走这里，避免各处自绘导致提示样式不一致。
- */
 @Composable
 fun LoginTipScreen(
     onLogin: () -> Unit,

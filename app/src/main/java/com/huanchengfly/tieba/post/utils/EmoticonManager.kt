@@ -126,7 +126,6 @@ object EmoticonManager {
     private val drawableCache: MutableMap<String, Drawable> = mutableMapOf()
     private val coroutineScope: CoroutineScope = CoroutineScope(Dispatchers.IO)
 
-    // 用户自己收藏的表情，独立于贴吧官方表情列表，单独缓存文件
     private val collectedIds: MutableList<String> = mutableListOf()
     private val collectedMapping: MutableMap<String, String> = mutableMapOf()
 
@@ -220,7 +219,6 @@ object EmoticonManager {
         }.getOrNull() ?: EmoticonCache()
     }
 
-    // 收藏表情属于用户数据，不能放 cacheDir（会被系统清理），单独放 filesDir
     private fun getCollectedEmoticonDir(): File {
         return File(getContext().filesDir, "collected_emoticon").apply {
             if (!exists()) mkdirs()
@@ -248,13 +246,6 @@ object EmoticonManager {
 
     private val resolvedEmoticonCacheDir: File by lazy { resolveEmoticonCacheDir() }
 
-    /**
-     * 表情缓存目录。
-     *
-     * 历史版本放在 `externalCacheDir/emoticon`，外部存储属主错配（保留数据卸载、跨分支
-     * 覆盖安装、备份恢复）时会变成不可写甚至不可读，导致表情图全部加载失败。
-     * 外部目录确实可写时继续沿用（老用户不必重新下载），否则回落到内部 `cacheDir`。
-     */
     private fun resolveEmoticonCacheDir(): File {
         val context = getContext()
         val external = try {
@@ -296,9 +287,6 @@ object EmoticonManager {
         return emoticonMapping[name]
     }
 
-    /**
-     * 全部收藏表情。名称优先用“调用方登记的备注名”，没有则用 id。
-     */
     fun getAllCollectedEmoticon(): List<Emoticon> {
         return collectedIds.map { id ->
             Emoticon(
@@ -355,11 +343,6 @@ object EmoticonManager {
         return "collected_emoticon_$index"
     }
 
-    /**
-     * 把一张图片存成收藏表情。[name] 为空时自动命名。
-     *
-     * @return 成功返回表情 id，失败返回 null。
-     */
     suspend fun addCollectedEmoticon(bitmap: Bitmap, name: String? = null): Emoticon? {
         return runCatching {
             val id = newCollectedId()
@@ -387,14 +370,63 @@ object EmoticonManager {
 
     fun isCollectedEmoticon(id: String): Boolean = collectedIds.contains(id)
 
-    /**
-     * 收藏表情的本地图片路径。
-     *
-     * 收藏表情不是官方表情，服务端不认识 `#(名字)` 这种写法，必须以图片
-     * （`#(pic,picId,w,h)`）的形式发出去，所以回复时需要拿到原图路径去上传。
-     */
     fun getCollectedEmoticonPath(id: String): String? {
         return getCollectedEmoticonFile(id).takeIf { it.exists() }?.absolutePath
+    }
+
+    private val picPreviewCache: MutableMap<String, Drawable> = mutableMapOf()
+    private var picPreviewFiles: MutableMap<String, String>? = null
+
+    private fun getPicPreviewCacheFile(): File {
+        return File(getContext().filesDir, "pic_preview_cache")
+    }
+
+    private fun getPicPreviewFiles(): MutableMap<String, String> {
+        picPreviewFiles?.let { return it }
+        val loaded = runCatching {
+            getPicPreviewCacheFile().takeIf { it.exists() }
+                ?.fromJson<Map<String, String>>()
+        }.getOrNull() ?: emptyMap()
+        val map = loaded.toMutableMap()
+        picPreviewFiles = map
+        return map
+    }
+
+    private fun updatePicPreviewCache() {
+        runCatching {
+            val file = getPicPreviewCacheFile()
+            if (file.exists() || file.createNewFile()) {
+                FileUtil.writeFile(file, getPicPreviewFiles().toJson(), false)
+            }
+        }
+    }
+
+    fun registerPicPreview(picId: String?, path: String?) {
+        if (picId.isNullOrBlank() || path.isNullOrBlank()) {
+            return
+        }
+        val files = getPicPreviewFiles()
+        if (files[picId] == path) {
+            return
+        }
+        files[picId] = path
+        picPreviewCache.remove(picId)
+        coroutineScope.launch { updatePicPreviewCache() }
+    }
+
+    fun getPicPreviewDrawable(picId: String?): Drawable? {
+        if (picId.isNullOrBlank()) {
+            return null
+        }
+        picPreviewCache[picId]?.let { return it }
+        val path = getPicPreviewFiles()[picId] ?: return null
+        val file = File(path)
+        if (!file.exists()) {
+            return null
+        }
+        return runCatching {
+            BitmapDrawable(getContext().resources, file.inputStream())
+        }.getOrNull()?.also { picPreviewCache[picId] = it }
     }
 
     private fun getEmoticonNameById(id: String): String? {

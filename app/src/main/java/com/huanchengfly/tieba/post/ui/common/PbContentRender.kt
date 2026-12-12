@@ -89,12 +89,6 @@ interface PbContentRender {
     }
 }
 
-/**
- * 当前帖子（楼层）里所有图片的地址，供「长按图片 -> 保存帖内全部图片」使用。
- *
- * 由渲染方（ThreadPage / SubPostsPage 等）provide；没有 provide 时回退为空列表，
- * 此时保存行为退化为只保存长按的那一张，不会出错。
- */
 val LocalPostPicUrls = staticCompositionLocalOf<List<String>> { emptyList() }
 
 @Stable
@@ -202,12 +196,6 @@ data class PicContentRender(
     }
 }
 
-/**
- * 帖子内图片 + 长按菜单：添加到表情 / 保存图片 / 保存为原图。
- *
- * 长按手势由 [NetworkImage] 的 onLongClick 触发（它内部已经接管了 pointerInput），
- * 这里只负责把 DropdownMenu 挂在图片上并处理三个动作。
- */
 @Composable
 private fun PictureWithLongClickMenu(
     render: PicContentRender,
@@ -267,7 +255,7 @@ private fun PictureWithLongClickMenu(
                     Text(text = stringResource(id = R.string.menu_save_original_picture))
                 }
             }
-            // 保存整帖图片：独立菜单项，不再受设置开关控制，也不再改变上面两项的行为
+
             if (postPicUrls.size > 1) {
                 DropdownMenuItem(
                     onClick = {
@@ -282,9 +270,6 @@ private fun PictureWithLongClickMenu(
     }
 }
 
-/**
- * 保存整帖图片：把当前帖子内所有图片（去重后）一起存下来。
- */
 private fun saveThreadPictures(context: Context, postPicUrls: List<String>) {
     val urls = postPicUrls.distinct()
     if (urls.isEmpty()) return

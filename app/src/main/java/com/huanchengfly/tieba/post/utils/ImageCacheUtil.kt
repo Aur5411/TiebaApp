@@ -18,12 +18,10 @@ import kotlinx.coroutines.withContext
 object ImageCacheUtil {
     private const val TAG = "ImageCacheUtil"
 
-    // 旧版 Glide 的磁盘缓存目录名，仅用于清理历史残留
     const val DEFAULT_DISK_CACHE_DIR = "image_manager_disk_cache"
 
     /**
-     * 清除图片磁盘缓存。主线程调用时切到后台线程执行，结果不上报；
-     * 需要结果请用 [clearImageDiskCacheBlocking] 或 [clearImageAllCache]。
+     * 清除图片磁盘缓存
      */
     fun clearImageDiskCache(context: Context) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -33,9 +31,6 @@ object ImageCacheUtil {
         }
     }
 
-    /**
-     * 同步清除图片磁盘缓存（不要在主线程序列上直接调用），返回是否全部清除成功。
-     */
     fun clearImageDiskCacheBlocking(context: Context): Boolean {
         var success = true
         try {
@@ -50,8 +45,7 @@ object ImageCacheUtil {
             Log.w(TAG, "failed to clear sketch result cache", e)
             success = false
         }
-        // 旧版本把 Sketch 缓存放在外部存储，属主错配时那里可能完全不可写，
-        // 顺手做一次改名/删除，让「清除缓存」对老用户也真正生效。
+
         if (!SketchCacheUtil.cleanupLegacyExternal(context)) {
             Log.w(TAG, "legacy sketch cache directory is still present and not writable")
             success = false
@@ -75,8 +69,7 @@ object ImageCacheUtil {
     }
 
     /**
-     * 清除图片所有缓存，返回是否全部清除成功。
-     * 内部会自己切到后台线程，可直接在主线程调用。
+     * 清除图片所有缓存
      */
     suspend fun clearImageAllCache(context: Context): Boolean = withContext(Dispatchers.IO) {
         var success = clearImageDiskCacheBlocking(context)

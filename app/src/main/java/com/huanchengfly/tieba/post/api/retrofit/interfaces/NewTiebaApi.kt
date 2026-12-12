@@ -14,7 +14,6 @@ import retrofit2.http.FormUrlEncoded
 import retrofit2.http.Headers
 import retrofit2.http.POST
 
-
 interface NewTiebaApi {
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/s/msg")
@@ -97,10 +96,4 @@ interface NewTiebaApi {
         @Field("pn") page: Int = 0
     ): Flow<MessageListBean>
 
-    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
-    @POST("/c/u/feed/agreeme")
-    @FormUrlEncoded
-    fun agreeMe(
-        @Field("pn") page: Int = 0
-    ): Call<MessageListBean>
 }

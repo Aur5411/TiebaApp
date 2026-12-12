@@ -44,6 +44,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -299,7 +300,7 @@ class MainActivityV2 : BaseComposeActivity() {
     }
 
     /**
-     * 从系统权限弹窗 / 设置页返回时，若通知权限已到位就把「已拒绝」的标记清掉，
+     * 从系统权限弹窗 / 设置页返回时，若通知权限已到位就清掉「已拒绝」标记，
      * 让后续逻辑（角标、推送注册）能正常继续。
      */
     private fun refreshNotificationPermissionState() {
@@ -340,7 +341,7 @@ class MainActivityV2 : BaseComposeActivity() {
 
     override fun onResume() {
         super.onResume()
-        // 用户从系统权限弹窗 / 设置页返回后，重新对一次权限状态
+        // 用户从系统权限弹窗 / 设置页返回后，重新刷一次权限状态
         runCatching { refreshNotificationPermissionState() }
     }
 
@@ -506,6 +507,7 @@ class MainActivityV2 : BaseComposeActivity() {
 
                 navController.navigatorProvider += navigator
 
+
                 CompositionLocalProvider(
                     LocalNavController provides navController,
                     LocalDestination provides currentDestination,
@@ -584,8 +586,7 @@ class MainActivityV2 : BaseComposeActivity() {
 }
 
 private object TiebaNavHostDefaults {
-    // 恢复上游的滑动转场：之前为了「进帖提速」改成 120ms 纯淡入淡出，
-    // 结果页面切换太快、加载中的纸飞机动画几乎看不到，现在还原成 spring + 横向滑动。
+
     private val AnimationSpec = spring(
         stiffness = Spring.StiffnessMediumLow,
         visibilityThreshold = IntOffset.VisibilityThreshold

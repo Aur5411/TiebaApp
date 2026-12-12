@@ -322,4 +322,3 @@ fun HabitSettingsPage(
         }
     }
 }
-

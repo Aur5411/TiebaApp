@@ -18,6 +18,7 @@ import androidx.compose.ui.text.withAnnotation
 import androidx.compose.ui.text.withStyle
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.components.spans.EmoticonPicSpan
 import com.huanchengfly.tieba.post.components.spans.EmoticonSpanV2
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
 import com.huanchengfly.tieba.post.utils.EmoticonManager.getEmoticonDrawable
@@ -26,6 +27,8 @@ import java.util.regex.Pattern
 import kotlin.math.roundToInt
 
 object StringUtil {
+    private val PIC_PATTERN = Pattern.compile("#\\(pic,([^,()]+),(-?\\d+),(-?\\d+)\\)")
+
     @JvmStatic
     fun getEmoticonContent(
         tv: TextView,
@@ -41,6 +44,36 @@ object StringUtil {
             } else {
                 SpannableString(source)
             }
+            val paint = tv.paint
+            val lineSize = (-paint.ascent() + paint.descent()).roundToInt()
+            val picMatcher = PIC_PATTERN.matcher(spannableString)
+            while (picMatcher.find()) {
+                val drawable = EmoticonManager.getPicPreviewDrawable(picMatcher.group(1))
+                    ?: continue
+                val rawWidth = picMatcher.group(2)?.toIntOrNull() ?: 0
+                val rawHeight = picMatcher.group(3)?.toIntOrNull() ?: 0
+                val width: Int
+                val height: Int
+                if (rawWidth > 0 && rawHeight > 0) {
+                    if (rawHeight >= rawWidth) {
+                        height = lineSize
+                        width = (lineSize.toFloat() * rawWidth / rawHeight).roundToInt()
+                    } else {
+                        width = lineSize
+                        height = (lineSize.toFloat() * rawHeight / rawWidth).roundToInt()
+                    }
+                } else {
+                    width = lineSize
+                    height = lineSize
+                }
+                val span = EmoticonPicSpan(drawable, width.coerceAtLeast(1), height.coerceAtLeast(1))
+                spannableString.setSpan(
+                    span,
+                    picMatcher.start(),
+                    picMatcher.end(),
+                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+            }
             val regexEmoticon = EmoticonUtil.getRegex(emoticonType)
             val patternEmoticon = Pattern.compile(regexEmoticon)
             val matcherEmoticon = patternEmoticon.matcher(spannableString)
@@ -50,8 +83,7 @@ object StringUtil {
                 val group1 = matcherEmoticon.group(1) ?: ""
                 val emoticonDrawable = getEmoticonDrawable(tv.context, getEmoticonIdByName(group1))
                 if (emoticonDrawable != null) {
-                    val paint = tv.paint
-                    val size = (-paint.ascent() + paint.descent()).roundToInt()
+                    val size = lineSize
                     val span = EmoticonSpanV2(emoticonDrawable, size)
                     spannableString.setSpan(
                         span,
@@ -67,7 +99,7 @@ object StringUtil {
             val spannableString: SpannableString = if (source is SpannableString) {
                 source
             } else {
-                SpannableString(source)
+                SpannableString(source ?: "")
             }
             spannableString
         }

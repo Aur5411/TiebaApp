@@ -63,12 +63,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 
-/**
- * 屏蔽词管理：独立页面，与「黑名单」分开。
- *
- * 添加的词组只作用于评论（2 楼及以后的楼层、楼中楼），命中后该条评论直接不渲染；
- * 帖子本身（1 楼正文、帖子列表标题/摘要）不受屏蔽词影响。
- */
 @Destination
 @Composable
 fun BlockKeywordPage(
@@ -78,7 +72,7 @@ fun BlockKeywordPage(
     navigator: DestinationsNavigator,
 ) {
     val dialogState = rememberDialogState()
-    var isRegex by remember { mutableStateOf(false) } // 记录是否为正则
+    var isRegex by remember { mutableStateOf(false) }
 
     PromptDialog(
         onConfirm = {
@@ -86,11 +80,11 @@ fun BlockKeywordPage(
                 BlockListUiIntent.Add(
                     category = Block.CATEGORY_BLACK_LIST,
                     type = Block.TYPE_KEYWORD,
-                    keywords = if (isRegex) listOf(it) else it.split(" "), // 避免正则中的空格导致正则失效
+                    keywords = if (isRegex) listOf(it) else it.split(" "),
                     isRegex = isRegex
                 )
             )
-            isRegex = false // 重置
+            isRegex = false
         },
         dialogState = dialogState,
         title = { Text(text = stringResource(id = R.string.title_add_keyword)) }
@@ -272,7 +266,7 @@ private fun BlockKeywordItem(
                     style = MaterialTheme.typography.subtitle1,
                     color = if (item.isRegex) MaterialTheme.colors.secondary
                     else MaterialTheme.colors.onSurface,
-                    maxLines = Int.MAX_VALUE, // 支持多行
+                    maxLines = Int.MAX_VALUE,
                     overflow = TextOverflow.Visible
                 )
                 if (item.isRegex) {

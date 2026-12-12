@@ -50,17 +50,12 @@ import com.huanchengfly.tieba.post.toastShort
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 
-/**
- * 签到黑名单管理页。
- *
- * 名单里的吧在自动签到时会被直接跳过，避免被封禁的吧每次都尝试签到并报错。
- */
 @OptIn(ExperimentalMaterialApi::class)
 @Destination
 @Composable
 fun OKSignBlacklistPage(navigator: DestinationsNavigator) {
     val context = LocalContext.current
-    // 直接读偏好做状态源：写入后重新取一次即可刷新
+
     var names by remember { mutableStateOf(OKSignBlacklist.getList(context)) }
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()

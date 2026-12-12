@@ -506,7 +506,7 @@ internal fun SubPostsContent(
                         items = subPosts,
                         key = { _, subPost -> subPost.id }
                     ) { _, item ->
-                        // 命中屏蔽词的楼中楼直接不渲染
+
                         if (item.hidden) return@itemsIndexed
                         SubPostItem(
                             item = item,
@@ -597,8 +597,7 @@ private fun SubPostItem(
     val navigator = LocalNavigator.current
     val account = LocalAccount.current
     val coroutineScope = rememberCoroutineScope()
-    // 楼中楼的 renders 是裸的 subPost.content.renders，不带 photoViewData，
-    // 导致图片点不动（点击会被外层卡片的「回复」吃掉）。这里补上，点击即可进看图页。
+
     val renders = remember(contentRenders, forumId, forumName, threadId, subPost) {
         if (forumId == 0L) {
             contentRenders

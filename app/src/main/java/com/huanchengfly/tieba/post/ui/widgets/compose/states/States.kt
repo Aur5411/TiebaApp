@@ -24,7 +24,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
 
 val DefaultLoadingScreen: @Composable StateScreenScope.() -> Unit = {
-    // 纸飞机加载动画：与上游 1.8.4 保持一致（外层限制最大宽度 500dp）
+
     val composition by rememberLottieComposition(
         LottieCompositionSpec.RawRes(R.raw.lottie_loading_paperplane)
     )

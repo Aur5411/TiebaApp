@@ -314,11 +314,6 @@ object ImageUtil {
         }
     }
 
-    /**
-     * 批量保存图片。逐张下载，全部结束后只弹一次提示，避免多张图时 Toast 刷屏。
-     *
-     * @param urls 待保存的图片地址，调用方负责按设置里的上限裁剪。
-     */
     @SuppressLint("StaticFieldLeak")
     fun downloadAll(context: Context, urls: List<String?>) {
         val validUrls = urls.filterNotNull().filter { it.isNotBlank() }.distinct()
@@ -357,11 +352,6 @@ object ImageUtil {
         }
     }
 
-    /**
-     * 保存单张图片，[silent] 为 true 时不弹 Toast（批量保存用）。
-     *
-     * @return 是否保存成功。
-     */
     suspend fun saveSingleImage(context: Context, url: String, silent: Boolean): Boolean =
         withContext(Dispatchers.IO) {
             val downloadResult = DownloadRequest(context, url).execute()

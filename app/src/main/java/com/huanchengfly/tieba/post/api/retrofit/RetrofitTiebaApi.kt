@@ -52,7 +52,6 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
-
 object RetrofitTiebaApi {
     private const val READ_TIMEOUT = 60L
     private const val CONNECT_TIMEOUT = 60L

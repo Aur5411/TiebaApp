@@ -110,8 +110,6 @@ class ThreadViewModel @Inject constructor() :
                 App.INSTANCE.getString(R.string.toast_delete_failure, partialChange.errorMessage)
             )
 
-            // 投票：以前这两个分支落到 else -> null，用户投完票没有任何反馈，
-            // 加上票数不变，看起来就是「点了没反应」。
             is ThreadPartialChange.PollThread.Success -> CommonUiEvent.Toast(
                 App.INSTANCE.getString(R.string.toast_poll_success)
             )
@@ -460,9 +458,7 @@ class ThreadViewModel @Inject constructor() :
                     options
                 )
                 .map<AddPollPostReponse, ThreadPartialChange.PollThread> { response ->
-                    // addPollPost 的错误码可能落在 data(1) 里，而 ProtoFailureResponseInterceptor
-                    // 只认字段 1 的 ProtoCommonResponse.error，所以这里再兜一层：
-                    // 否则服务端拒绝投票时会走到 Success 分支，用户看到「已参与投票」但其实没投上。
+
                     val dataErrorCode = response.data_?.error_code ?: 0
                     val errorCode = dataErrorCode.takeIf { it != 0 }
                         ?: response.error?.error_code?.takeIf { it != 0 }
@@ -1174,8 +1170,7 @@ sealed interface ThreadPartialChange : PartialChange<ThreadUiState> {
                 is Success -> oldState.copy(
                     threadInfo = oldState.threadInfo?.getImmutable {
                         if (isPolled) {
-                            // 投票成功：本地把票数、总票数、参与人数一起加上去，
-                            // 两个 poll_info 字段都要改（UI 优先读 origin_thread_info 那份）
+
                             updatePollStatus(polledOptionIds)
                         } else {
                             copy(

@@ -2,14 +2,6 @@ package com.huanchengfly.tieba.post.utils
 
 import android.content.Context
 
-/**
- * 签到黑名单。
- *
- * 有的吧被封禁后无法签到，自动签到每次都会尝试并报错，这里维护一个吧名黑名单，
- * 命中名单的吧在 [IOKSigner] 组装签到任务时直接跳过。
- *
- * 存储用逗号分隔的字符串，吧名不区分大小写匹配。
- */
 object OKSignBlacklist {
 
     private const val SEPARATOR = ","
@@ -22,7 +14,6 @@ object OKSignBlacklist {
             .map { it.lowercase() }
             .toSet()
 
-    /** 当前黑名单（原始顺序，用于设置界面展示）。 */
     fun getList(context: Context): List<String> =
         context.appPreferences.oksignBlacklist
             .orEmpty()
@@ -53,7 +44,6 @@ object OKSignBlacklist {
         return true
     }
 
-    /** 整体覆盖（设置页批量编辑用）。 */
     fun setAll(context: Context, names: List<String>) {
         context.appPreferences.oksignBlacklist = names
             .map { it.trim() }

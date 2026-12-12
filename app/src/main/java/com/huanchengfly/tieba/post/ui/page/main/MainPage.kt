@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.LocalDevicePosture
@@ -59,6 +61,7 @@ import com.ramcosta.composedestinations.annotation.RootNavGraph
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 
@@ -73,7 +76,7 @@ private fun NavigationWrapper(
     content: @Composable () -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
-        // 入口全部隐藏时不渲染任何导航容器，只留内容区。
+
         AnimatedVisibility(
             visible = navigationItems.isNotEmpty() &&
                     navigationType == MainNavigationType.PERMANENT_NAVIGATION_DRAWER
@@ -134,8 +137,6 @@ fun MainPage(
         }
     }
 
-    // 老版本把「已显示项」直接写在 main_nav_order 里，进主界面时一次性迁移到
-    // 「完整顺序 + 隐藏列表」两个键，之后隐藏/显示就不会再打乱之前排好的顺序。
     val context = LocalContext.current
     LaunchedEffect(null) {
         MainNavUtil.migrateIfNeeded(context.dataStore)
@@ -157,31 +158,37 @@ fun MainPage(
         key = stringPreferencesKey("main_nav_hidden"),
         defaultValue = ""
     )
-    // 顺序与显示拆成两个偏好：
-    // main_nav_order 永远保存四项的排列，main_nav_hidden 只记录被隐藏的 id。
-    // 这样「全部隐藏」之后重新打开，顺序不会被重置成打开的顺序。
+
     val navOrder = remember(mainNavOrderRaw) { MainNavUtil.normalize(mainNavOrderRaw) }
-    // 老数据已在上面的 migrateIfNeeded 里迁移过，这里直接读隐藏列表。
+
     val navHidden = remember(mainNavHiddenRaw) { MainNavUtil.parseHidden(mainNavHiddenRaw) }
     val showBottomNavigation = navHidden.size < MainNavUtil.ALL_IDS.size
     val orderedIds = remember(navOrder, navHidden, hideExplore) {
         val visible = navOrder.filterNot { it in navHidden }.ifEmpty { listOf(MainNavUtil.ID_HOME) }
-        // 兼容旧的 hideExplore 开关：它等价于把「动态」从底栏移除；
-        // 但全部隐藏时「动态」是唯一的兜底页，不能被它删掉。
+
         if (hideExplore) {
             visible.filterNot { it == MainNavUtil.ID_HOME }.ifEmpty { listOf(MainNavUtil.ID_HOME) }
         } else {
             visible
         }
     }
-    val pageCount = orderedIds.size.coerceAtLeast(1)
+    val startId = MainNavUtil.startIdOf(defaultStart)
+    val pageIds = remember(orderedIds, startId) { MainNavUtil.buildPageIds(orderedIds, startId) }
+    val pageCount = pageIds.size
+    val startPageIndex = MainNavUtil.resolveStartPage(startId, pageIds)
     val pagerState = rememberPagerState(
         pageCount = { pageCount },
-        // 设置项 defaultStart：0=首页(动态)、1=进吧、2=消息。
-        initialPage = defaultStart.coerceIn(0, pageCount - 1)
+
+        initialPage = startPageIndex
     )
 
-    // 底栏项目数变化（隐藏/显示/调序）后，把停留页夹回有效范围，避免越界崩溃。
+    var appliedStartId by remember { mutableStateOf("") }
+    LaunchedEffect(startId, pageIds) {
+        if (appliedStartId == startId) return@LaunchedEffect
+        appliedStartId = startId
+        pagerState.scrollToPage(MainNavUtil.resolveStartPage(startId, pageIds))
+    }
+
     LaunchedEffect(pageCount) {
         if (pagerState.currentPage > pageCount - 1) {
             pagerState.scrollToPage(pageCount - 1)
@@ -194,8 +201,8 @@ fun MainPage(
 
     val coroutineScope = rememberCoroutineScope()
     val themeColors = ExtendedTheme.colors
-    val navigationItems: ImmutableList<NavigationItem> = remember(orderedIds, messageCount) {
-        orderedIds.map { id ->
+    val navigationItems: ImmutableList<NavigationItem> = remember(pageIds, messageCount) {
+        pageIds.map { id ->
             when (id) {
                 MainNavUtil.ID_HOME -> NavigationItem(
                     id = id,
@@ -316,7 +323,7 @@ fun MainPage(
                 backgroundColor = Color.Transparent,
                 modifier = Modifier.fillMaxSize(),
                 bottomBar = {
-                    // 底栏入口被全部隐藏时整条底栏不显示（仍可从动态页右上角进设置）。
+
                     AnimatedVisibility(
                         visible = showBottomNavigation && navigationType == MainNavigationType.BOTTOM_NAVIGATION
                     ) {
@@ -345,10 +352,10 @@ fun MainPage(
             }
         }
     }
+
     BackHandler(enabled = pagerState.currentPage != 0) {
         coroutineScope.launch {
             pagerState.scrollToPage(0)
         }
     }
 }
-

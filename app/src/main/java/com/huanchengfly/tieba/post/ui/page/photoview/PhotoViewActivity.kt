@@ -235,7 +235,7 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                                     )
                                 }
                                 IconButton(onClick = {
-                                    // 查看器里只保存当前看到的这一张
+
                                     ImageUtil.download(
                                         this@PhotoViewActivity,
                                         items[index].originUrl

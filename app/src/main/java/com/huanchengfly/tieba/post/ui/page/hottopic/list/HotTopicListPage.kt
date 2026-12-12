@@ -204,12 +204,6 @@ fun HotTopicListPage(
     }
 }
 
-/**
- * 热榜列表主体，不含 Toolbar。
- *
- * 单独抽出来，是为了能嵌进动态页当作一个页签用（见 [HotTopicTabPage]）；
- * 独立的热榜页 [HotTopicListPage] 只是给它套了一层带返回按钮的 Scaffold。
- */
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 internal fun HotTopicListContent(
@@ -271,9 +265,6 @@ internal fun HotTopicListContent(
     }
 }
 
-/**
- * 嵌在动态页里的热榜页签，自带 ViewModel，首次组合即加载。
- */
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun HotTopicTabPage() {
@@ -289,7 +280,7 @@ fun HotTopicTabPage() {
         prop1 = HotTopicListUiState::topicList,
         initial = emptyList()
     )
-    // 底部导航「动态」被重复点击时会发 Refresh("home")，由 ExplorePage 转发到当前页签的 id。
+
     onGlobalEvent<GlobalEvent.Refresh>(
         filter = { it.key == "hot" }
     ) {

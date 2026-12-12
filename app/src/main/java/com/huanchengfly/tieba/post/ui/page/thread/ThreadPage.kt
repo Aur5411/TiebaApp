@@ -731,13 +731,11 @@ fun ThreadPage(
                     lazyListState.animateScrollToItem(1)
                 }
             } else if (scrollToReply) {
-                // 「点回复数 / 跳到评论区」：停在楼主正文下方第一条回复。
+                // 注意：普通「点回复数 / 跳到评论区」（scrollToReply=false 或没带 pid）才停在楼主正文下方第一条回复处。
+                // 直接点帖子进来时 scrollToReply=false，必须停在楼主正文，绝不能自动跳到评论区。
                 lazyListState.animateScrollToItem(1)
             }
-            // 直接点帖子进来（scrollToReply == false）时不做任何滚动：
-            // 列表初始位置就是 item 0（楼主正文），往下滑才看到回复。
-            // 这里千万不能再滚到 item 1，否则一进帖就跳到评论区；
-            // 也不能对 page > 1 的翻页回调做滚动，否则用户下滑加载更多会被拽回顶部。
+
         }
     }
     viewModel.onEvent<ThreadUiEvent.AddFavoriteSuccess> {
@@ -1010,11 +1008,10 @@ fun ThreadPage(
 
         val currentTime = (System.currentTimeMillis() / 1000).toInt()
         val isTimeExpired = pollInfo.end_time in 1..currentTime
-        // 投票属于写操作，安全模式开启时会被 SafeModeInterceptor 在网络层拦掉。
-        // 以前这里不判断，用户点提交后请求被拦截、又没有失败提示，表现就是「点了没反应」。
+
         val isSafeModeBlocked = Capability.POLL.isBlockedBySafeMode
         // 投票结果与票数始终可见（未登录/游客态同样可见，与官方客户端一致）；
-        // 只有「已登录 + 未投过 + 未截止 + 状态正常 + 安全模式关闭」时才允许选择并提交投票。
+        // 只有「已登录 + 未投过 + 未截止 + 状态正常」时才允许选择并提交投票。
         val isLoggedIn = LocalAccount.current != null
         val canVote = isLoggedIn && pollInfo.is_polled != 1 && !isTimeExpired &&
                 pollInfo.status == 0 && !isSafeModeBlocked
@@ -1338,7 +1335,7 @@ fun ThreadPage(
                 key = { (item) -> "LatestPost_${item.get { id }}" },
                 contentType = { "latestPost" }
             ) { postItem ->
-                // 命中屏蔽词的楼层直接不渲染
+
                 if (postItem.hidden) return@items
                 Container {
                     PostCard(
@@ -1938,7 +1935,7 @@ fun ThreadPage(
                                         key = { (item) -> "Post_${item.get { id }}" },
                                         contentType = { "post" }
                                     ) { postItem ->
-                                        // 命中屏蔽词的楼层直接不渲染
+
                                         if (postItem.hidden) return@items
                                         Container {
                                             PostCard(
@@ -2304,14 +2301,13 @@ fun PostCard(
 
                         var waterfallImages: MutableList<PicContentRender>? = null
 
-                        // 本楼层内所有图片地址，供「长按图片 -> 保存整帖图片」按设置取用
                         val postPicUrls = contentRenders
                             .filterIsInstance<PicContentRender>()
                             .map { it.originUrl.ifBlank { it.picUrl } }
                             .filter { it.isNotBlank() }
 
                         CompositionLocalProvider(LocalPostPicUrls provides postPicUrls) {
-                            // 注意：这里必须用 for 循环，普通 forEach 的 lambda 不是 @Composable 上下文
+
                             for (render in contentRenders) {
                                 if (render is PicContentRender) {
                                     if (waterfallImages == null) waterfallImages = mutableListOf()
@@ -2337,7 +2333,7 @@ fun PostCard(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             subPosts.fastForEach { item ->
-                                // 命中屏蔽词的楼中楼直接不渲染
+
                                 if (item.hidden) return@fastForEach
                                 BlockableContent(
                                     blocked = item.blocked,

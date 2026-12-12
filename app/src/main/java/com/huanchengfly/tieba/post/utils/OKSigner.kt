@@ -136,7 +136,7 @@ class SingleAccountSigner(
                 val mSignMax = getForumListBean.msignStepNum.toInt()
                 signData.addAll(
                     forumGuideBean.likeForum
-                        // 签到黑名单：被封禁等原因无法签到的吧直接跳过，避免每次尝试都报错
+
                         .filter { it.isSign != 1 && !OKSignBlacklist.contains(context, it.forumName) }
                         .map {
                             SignDataBean(

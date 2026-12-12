@@ -219,6 +219,7 @@ object AccountUtil {
     fun exit(context: Context) {
         var accounts = allAccounts
         var account = getLoginInfo() ?: return
+
         runBlocking(Dispatchers.IO) { DatabaseUtil.deleteAccount(account) }
         CookieManager.getInstance().removeAllCookies(null)
         if (accounts.size > 1) {

@@ -8,15 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/**
- * 屏蔽逻辑回归测试（纯 JVM 单元测试，不依赖 Android 运行时）。
- *
- * 覆盖：
- * 1. 屏蔽词普通包含匹配 / 正则匹配 / 空词不匹配 / 非法正则不崩；
- * 2. 屏蔽词只认「黑名单 + TYPE_KEYWORD」条目，用户条目不会被当关键词；
- * 3. blackList / blackUserList / blackKeywordList 三个视图的过滤是否正确；
- * 4. containsUser 命中判定（uid 优先、username 兜底）。
- */
 class BlockManagerTest {
 
     private val blockListField =
@@ -75,7 +66,7 @@ class BlockManagerTest {
 
     @Test
     fun keyword_onlyKeywordTypeMatches() {
-        // 用户条目里即使 keywords 字段有内容，也不能被当屏蔽词
+
         blocks().add(
             Block(
                 category = Block.CATEGORY_BLACK_LIST,

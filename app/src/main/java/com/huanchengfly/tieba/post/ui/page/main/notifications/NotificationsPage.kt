@@ -60,6 +60,9 @@ fun NotificationsPage(
         stringResource(id = R.string.title_reply_me) to @Composable {
             NotificationsListPage(type = NotificationsType.ReplyMe)
         },
+        stringResource(id = R.string.title_like_me) to @Composable {
+            NotificationsListPage(type = NotificationsType.LikeMe)
+        },
         stringResource(id = R.string.title_at_me) to @Composable {
             NotificationsListPage(type = NotificationsType.AtMe)
         }
@@ -141,6 +144,9 @@ fun NotificationsPage(
         stringResource(id = R.string.title_reply_me) to @Composable {
             NotificationsListPage(type = NotificationsType.ReplyMe)
         },
+        stringResource(id = R.string.title_like_me) to @Composable {
+            NotificationsListPage(type = NotificationsType.LikeMe)
+        },
         stringResource(id = R.string.title_at_me) to @Composable {
             NotificationsListPage(type = NotificationsType.AtMe)
         }
@@ -176,7 +182,7 @@ fun NotificationsPage(
                     backgroundColor = Color.Transparent,
                     contentColor = ExtendedTheme.colors.onTopBar,
                 ) {
-                    pages.forEachIndexed { index, pair -> 
+                    pages.forEachIndexed { index, pair ->
                         Tab(
                             text = { Text(text = pair.first) },
                             selected = pagerState.currentPage == index,
@@ -219,7 +225,7 @@ private fun NotificationsLoginTip(
     modifier: Modifier = Modifier,
     onLogin: () -> Unit,
 ) {
-    // 与「进吧」的未登录提示保持完全一致（宇航员动画 + 你尚未登录 + 去登录）
+
     LoginTipScreen(
         onLogin = onLogin,
         modifier = modifier,

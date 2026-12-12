@@ -18,6 +18,7 @@ class MessageListBean : BaseBean() {
     @JsonAdapter(MessageListAdapter::class)
     @SerializedName("at_list")
     val atList: List<MessageInfoBean>? = null
+
     val page: PageInfoBean? = null
     val message: MessageBean? = null
 

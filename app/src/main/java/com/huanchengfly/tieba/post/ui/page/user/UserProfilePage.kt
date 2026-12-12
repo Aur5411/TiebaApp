@@ -31,6 +31,7 @@ import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.ProvideTextStyle
@@ -230,7 +231,17 @@ fun UserProfilePage(
                             )
                         )
                     },
-                    onSetUserBlack = { viewModel.send(UserProfileUiIntent.GetUserBlackInfo(uid)) },
+                    onSetUserBlack = {
+                        if (account != null) {
+                            viewModel.send(
+                                UserProfileUiIntent.SetUserBlack(
+                                    uid,
+                                    account!!.tbs,
+                                    PermissionListBean(1, 1, 1),
+                                )
+                            )
+                        }
+                    },
                 )
             }
         }
@@ -410,7 +421,7 @@ private fun UserProfileToolbar(
 ) {
     val context = LocalContext.current
     val account = LocalAccount.current
-    val navigator = LocalNavigator.current
+    val blockConfirmState = rememberDialogState()
 
     Toolbar(
         title = {
@@ -427,56 +438,54 @@ private fun UserProfileToolbar(
         },
         actions = {
             user.takeUnless { isSelf }?.let {
-                ClickMenu(
-                    menuContent = {
-                        DropdownMenuItem(
-                            onClick = {
-                                val userId = it.get { id }
-                                val userName = it.get { name }.ifEmpty { it.get { nameShow } }
-                                if (
-                                    BlockManager.containsUser(
-                                        userId = userId,
-                                        userName = userName,
-                                    )
-                                ) {
-                                    // 已经在黑名单里了，不再重复写入，给个轻提示
-                                    context.toastShort(R.string.toast_user_already_in_black_list)
-                                } else {
-                                    BlockManager.addBlockAsync(
-                                        Block(
-                                            category = Block.CATEGORY_BLACK_LIST,
-                                            type = Block.TYPE_USER,
-                                            username = userName,
-                                            uid = userId.toString()
-                                        )
-                                    ) { success ->
-                                        if (success) context.toastShort(R.string.toast_add_success)
-                                    }
-                                }
-                            }
-                        ) {
-                            Text(text = stringResource(id = R.string.menu_add_user_to_black_list))
-                        }
-                        if (account != null) {
-                            DropdownMenuItem(
-                                onClick = onSetUserBlack
-                            ) {
-                                Text(text = stringResource(id = R.string.ban_interact))
-                            }
-                        }
-                    },
-                    triggerShape = CircleShape
+                val userId = it.get { id }
+                val userName = it.get { name }.ifEmpty { it.get { nameShow } }
+                val alreadyBlocked = BlockManager.containsUser(
+                    userId = userId,
+                    userName = userName,
+                )
+                IconButton(
+                    onClick = { blockConfirmState.show() }
                 ) {
-                    Box(
-                        modifier = Modifier.size(48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.NoAccounts,
-                            contentDescription = stringResource(id = R.string.btn_block)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.NoAccounts,
+                        contentDescription = stringResource(id = R.string.ban_interact)
+                    )
                 }
+                ConfirmDialog(
+                    dialogState = blockConfirmState,
+                    onDismiss = { blockConfirmState.show = false },
+                    title = { Text(text = stringResource(id = R.string.ban_interact)) },
+                    content = {
+                        Text(
+                            text = if (alreadyBlocked) {
+                                stringResource(id = R.string.tip_block_already, userName)
+                            } else {
+                                stringResource(id = R.string.tip_block_confirm, userName)
+                            }
+                        )
+                    },
+                    onConfirm = {
+                        if (alreadyBlocked) {
+                            context.toastShort(R.string.toast_user_already_in_black_list)
+                        } else {
+                            BlockManager.addBlockAsync(
+                                Block(
+                                    category = Block.CATEGORY_BLACK_LIST,
+                                    type = Block.TYPE_USER,
+                                    username = userName,
+                                    uid = userId.toString()
+                                )
+                            ) { success ->
+                                if (success) context.toastShort(R.string.toast_add_success)
+                            }
+
+                            if (account != null) {
+                                onSetUserBlack()
+                            }
+                        }
+                    }
+                )
             }
         },
     )

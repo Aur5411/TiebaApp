@@ -174,6 +174,8 @@ fun SettingsPage(
                         }
                     }
                 }
+
+
                 // 「不再提示」的恢复入口：仅当用户此前点过「不再提示」时才显示，
                 // 打开该开关即清掉标记，重新开启进入贴子/发贴页的安全模式提醒。
                 if (context.appPreferences.safeModeDialogDontShow) {

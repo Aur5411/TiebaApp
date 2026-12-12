@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package tieba.agreeMe;
+
+option java_package = "com.huanchengfly.tieba.post.api.models.protos.agreeMe";
+
+import "CommonRequest.proto";
+import "Error.proto";
+import "Post.proto";
+import "ThreadInfo.proto";
+import "User.proto";
+
+message AgreeMeRequestData {
+  CommonRequest common = 1;
+
+  optional uint64 id = 2;
+  optional int32 q_type = 7;
+  optional int32 rn = 3;
+  optional int32 scr_dip = 6;
+  optional int32 scr_h = 5;
+  optional int32 scr_w = 4;
+}
+
+message AgreeMeRequest {
+  AgreeMeRequestData data = 1;
+}
+
+message AgreeMeResponseData {
+  int32 has_more = 1;
+  repeated AgreeItem agree_list = 2;
+}
+
+message AgreeMeResponse {
+  Error error = 1;
+  AgreeMeResponseData data = 2;
+}
+
+message AgreeItem {
+  ThreadInfo thread_info = 1;
+  uint32 time = 4;
+  int32 is_del = 5;
+
+  int32 type = 6;
+  uint64 id = 7;
+  User agreeer = 8;
+  Post post_info = 9;
+  string target_scheme = 12;
+}

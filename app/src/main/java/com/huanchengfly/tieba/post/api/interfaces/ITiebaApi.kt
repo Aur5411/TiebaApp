@@ -7,6 +7,7 @@ import com.huanchengfly.tieba.post.api.models.*
 import com.huanchengfly.tieba.post.api.models.protos.GeneralTabList.GeneralTabListResponse
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostResponse
 import com.huanchengfly.tieba.post.api.models.protos.addPollPost.AddPollPostReponse
+import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumGuide.ForumGuideResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumRecommend.ForumRecommendResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumRuleDetail.ForumRuleDetailResponse
@@ -737,16 +738,9 @@ interface ITiebaApi {
         page: Int = 1
     ): Flow<MessageListBean>
 
-    /**
-     * 赞我的消息列表
-     *
-     * **需登录**
-     *
-     * @param page 分页页码（从 1 开始）
-     */
-    fun agreeMe(
-        page: Int = 1
-    ): Call<MessageListBean>
+    fun agreeMeFlow(
+        after: Long = 0L
+    ): Flow<AgreeMeResponse>
 
     /**
      * 贴页面
@@ -1047,7 +1041,6 @@ interface ITiebaApi {
     fun webUploadPic(
         photoInfoBean: PhotoInfoBean,
     ): Call<WebUploadPicBean>
-
 
     /**
      * 回贴 - 回复主题贴（web 接口）
@@ -1402,7 +1395,6 @@ interface ITiebaApi {
         sortType: Int = 2
     ): Flow<ForumGuideResponse>
 
-
     /**
      * 吧页面
      *
@@ -1453,7 +1445,6 @@ interface ITiebaApi {
     ): Flow<GeneralTabListResponse>
 
     fun syncFlow(clientId: String? = null): Flow<Sync>
-
 
     /**
      * 回贴（App 接口）
@@ -1668,7 +1659,6 @@ interface ITiebaApi {
         tbs: String,
         permList: PermissionListBean,
     ): Flow<CommonResponse>
-
 
     /**
      * 查询单个用户的拉黑信息

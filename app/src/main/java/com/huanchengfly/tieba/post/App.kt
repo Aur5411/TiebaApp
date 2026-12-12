@@ -60,7 +60,6 @@ import java.nio.ByteBuffer
 import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
 
-
 @HiltAndroidApp
 class App : Application(), SketchFactory {
     private val mActivityList: MutableList<Activity> = mutableListOf()
@@ -98,6 +97,7 @@ class App : Application(), SketchFactory {
         AppIconUtil.setIcon()
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
         ThemeUtils.init(ThemeDelegate)
+
         registerActivityLifecycleCallbacks(ClipBoardLinkDetector)
         registerActivityLifecycleCallbacks(OAIDGetter)
         thread {
@@ -110,7 +110,7 @@ class App : Application(), SketchFactory {
     @Keep
     fun mzNightModeUseOf(): Int = 2
 
-    //禁止app字体大小跟随系统字体大小调节
+    //禁止 app 字体大小跟随系统字体大小调节
     override fun getResources(): Resources {
         //INSTANCE = this
         val fontScale = appPreferences.fontScale
@@ -124,32 +124,32 @@ class App : Application(), SketchFactory {
     }
 
     /**
-     * 添加Activity
+     * 添加 Activity
      */
     fun addActivity(activity: Activity) {
-        // 判断当前集合中不存在该Activity
+        // 判断当前集合中不存在该 Activity
         if (!mActivityList.contains(activity)) {
-            mActivityList.add(activity) //把当前Activity添加到集合中
+            mActivityList.add(activity) //把当前 Activity 添加到集合中
         }
     }
 
     /**
-     * 销毁单个Activity
+     * 销毁单个 Activity
      */
     @JvmOverloads
     fun removeActivity(activity: Activity, finish: Boolean = false) {
-        //判断当前集合中存在该Activity
+        //判断当前集合中存在该 Activity
         if (mActivityList.contains(activity)) {
             mActivityList.remove(activity) //从集合中移除
-            if (finish) activity.finish() //销毁当前Activity
+            if (finish) activity.finish() //销毁当前 Activity
         }
     }
 
     /**
-     * 销毁所有的Activity
+     * 销毁所有的 Activity
      */
     fun removeAllActivity() {
-        //通过循环，把集合中的所有Activity销毁
+        //通过循环，把集合中的所有 Activity 销毁
         for (activity in mActivityList) {
             activity.finish()
         }
@@ -777,17 +777,14 @@ class App : Application(), SketchFactory {
 
     @SuppressLint("NewApi")
     override fun createSketch(): Sketch = Sketch.Builder(this).apply {
-        // Sketch 默认把磁盘缓存建在 externalCacheDir/sketch3，外部存储属主错配时
-        // DiskCache 初始化失败会让所有图片请求连发都发不出去，这里显式落到内部 cacheDir，
-        // 并套一层失败降级：磁盘缓存出任何问题都只丢缓存，图片照常从网络加载。
+
         downloadCache(SketchCacheUtil.downloadCache(this@App))
         resultCache(SketchCacheUtil.resultCache(this@App))
-        // 老用户外部目录里的残留可能不可写，后台尽力清掉，失败不影响启动。
+
         thread(name = "sketch-legacy-cache-cleaner") {
             SketchCacheUtil.cleanupLegacyExternal(this@App)
         }
-        // release 包把 Log.v/d/i 优化掉了，把 Sketch 内部日志同步到 WARNING 级别，
-        // 保证缓存/解码异常仍能出现在 logcat 里。
+
         logger(Logger(Logger.Level.WARNING))
         httpStack(OkHttpStack.Builder().apply {
             userAgent(System.getProperty("http.agent"))

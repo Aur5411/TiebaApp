@@ -3,6 +3,7 @@ package com.huanchengfly.tieba.post.ui.page.reply
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import android.view.View
@@ -245,7 +246,7 @@ internal fun ReplyPageContent(
         initial = NONE
     )
     val isTopicThread = replyType == ReplyType.TOPIC_THREAD
-    //threadId为0时切换为发主题帖
+    //threadId涓?鏃跺垏鎹负鍙戜富棰樺笘
     if (forumId != 0L && threadId == 0L) viewModel.send(ReplyUiIntent.SwitchReplyType(ReplyType.TOPIC_THREAD))
     val keyboardController = LocalSoftwareKeyboardController.current
     var initialText by remember { mutableStateOf("") }
@@ -382,7 +383,6 @@ internal fun ReplyPageContent(
             viewModel.send(ReplyUiIntent.SwitchPanel(type))
         }
     }
-
 
     MyBackHandler(
         enabled = curKeyboardType != NONE,
@@ -667,7 +667,7 @@ internal fun ReplyPageContent(
                         val replyContent = if (subPostId == null || subPostId == 0L) {
                             getText()
                         } else {
-                            "回复 #(reply, ${replyUserPortrait}, ${replyUserName}) :${getText()}"
+                            "鍥炲 #(reply, ${replyUserPortrait}, ${replyUserName}) :${getText()}"
                         }
                         if (selectedImageList.isEmpty()) {
                             viewModel.send(
@@ -720,7 +720,7 @@ internal fun ReplyPageContent(
                                 .padding(horizontal = 8.dp),
                             onEmoticonClick = { emoticon ->
                                 if (EmoticonManager.isCollectedEmoticon(emoticon.id)) {
-                                    // 收藏的表情不是官方表情，服务端不认识 #(名字)，只能先上传成图片再内联
+
                                     val path = EmoticonManager.getCollectedEmoticonPath(emoticon.id)
                                     if (path == null) {
                                         context.toastShort(R.string.toast_add_to_emoticon_failed)
@@ -730,9 +730,30 @@ internal fun ReplyPageContent(
                                                 ImageUploader(forumName)
                                                     .uploadSinglePicture(path)
                                             }.onSuccess { result ->
-                                                val width = result.picInfo?.originPic?.width ?: "0"
-                                                val height = result.picInfo?.originPic?.height ?: "0"
-                                                insertEmoticon("#(pic,${result.picId ?: 0},$width,$height)")
+                                                val picId = result.picId
+                                                if (picId.isNullOrBlank()) {
+                                                    context.toastShort(R.string.toast_add_to_emoticon_failed)
+                                                } else {
+                                                    val pic = result.picInfo?.originPic
+                                                        ?: result.picInfo?.bigPic
+                                                        ?: result.picInfo?.smallPic
+                                                    var width = pic?.width?.toIntOrNull() ?: 0
+                                                    var height = pic?.height?.toIntOrNull() ?: 0
+                                                    if (width <= 0 || height <= 0) {
+                                                        val options = BitmapFactory.Options().apply {
+                                                            inJustDecodeBounds = true
+                                                        }
+                                                        BitmapFactory.decodeFile(path, options)
+                                                        if (options.outWidth > 0 && options.outHeight > 0) {
+                                                            width = options.outWidth
+                                                            height = options.outHeight
+                                                        }
+                                                    }
+                                                    EmoticonManager.registerPicPreview(picId, path)
+                                                    insertEmoticon(
+                                                        "#(pic,$picId,${width.coerceAtLeast(0)},${height.coerceAtLeast(0)})"
+                                                    )
+                                                }
                                             }.onFailure {
                                                 context.toastShort(R.string.toast_add_to_emoticon_failed)
                                             }
@@ -780,7 +801,7 @@ internal fun ReplyPageContent(
 //        if (editTextView != null) {
 //            showKeyboard()
 //        }
-//
+
 //        onDispose {
 //            if (editTextView != null) {
 //                hideKeyboard()
@@ -826,7 +847,7 @@ internal fun ReplyPageContent(
                 text = stringResource(id = R.string.btn_turn_off_safe_mode),
                 onClick = {
                     context.appPreferences.safeMode = false
-                    // 关闭安全模式后重置「不再提示」，下次重新开启时仍会提醒一次
+                    // 鍏抽棴瀹夊叏妯″紡鍚庨噸缃€屼笉鍐嶆彁绀恒€嶏紝涓嬫閲嶆柊寮€鍚椂浠嶄細鎻愰啋涓€娆?
                     context.appPreferences.safeModeDialogDontShow = false
                     context.toastShort(R.string.toast_safe_mode_disabled)
                 }
@@ -857,8 +878,8 @@ internal fun ReplyPageContent(
         )
     }
 
-    // 安全模式：进入发贴/回贴页时弹出提示；发送操作同样会被拦截
-    // 用户点过「不再提示」后不再弹出（safeModeDialogDontShow == true）
+    // 瀹夊叏妯″紡锛氳繘鍏ュ彂璐?鍥炶创椤垫椂寮瑰嚭鎻愮ず锛涘彂閫佹搷浣滃悓鏍蜂細琚嫤鎴?
+    // 鐢ㄦ埛鐐硅繃銆屼笉鍐嶆彁绀恒€嶅悗涓嶅啀寮瑰嚭锛坰afeModeDialogDontShow == true锛?
     LaunchedEffect(Unit) {
         if (context.appPreferences.safeMode &&
             !context.appPreferences.safeModeDialogDontShow
@@ -869,7 +890,7 @@ internal fun ReplyPageContent(
     }
 }
 
-// TODO: 将软键盘状态相关逻辑抽离出来
+// TODO: 灏嗚蒋閿洏鐘舵€佺浉鍏抽€昏緫鎶界鍑烘潵
 @Destination(style = DestinationStyleBottomSheet::class)
 @Composable
 fun ReplyPage(
@@ -907,7 +928,7 @@ private fun EmoticonPanel(
     onEmoticonClick: (Emoticon) -> Unit,
 ) {
     var selectedTab by remember { mutableStateOf(0) }
-    // 收藏表情被删除后需要刷新列表
+
     var collectedVersion by remember { mutableStateOf(0) }
 
     val emoticons = remember(selectedTab, collectedVersion) {
@@ -960,7 +981,7 @@ private fun EmoticonPanel(
         }
 
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(48.dp),
+            columns = GridCells.Adaptive(92.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 16.dp)
@@ -982,7 +1003,7 @@ private fun EmoticonPanel(
                     )
                 }
                 if (selectedTab == 1) {
-                    // 收藏表情：长按弹出「删除」，与帖子内图片长按菜单行为一致
+
                     var showMenu by remember { mutableStateOf(false) }
                     Box {
                         Image(
@@ -993,8 +1014,8 @@ private fun EmoticonPanel(
                             ),
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
-                                .size(48.dp)
-                                .padding(8.dp)
+                                .size(84.dp)
+                                .padding(4.dp)
                                 .combinedClickable(
                                     onClick = { onEmoticonClick(emoticon) },
                                     onLongClick = { showMenu = true }
@@ -1025,8 +1046,8 @@ private fun EmoticonPanel(
                         ),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .size(48.dp)
-                            .padding(8.dp)
+                            .size(84.dp)
+                            .padding(4.dp)
                             .clickable { onEmoticonClick(emoticon) },
                     )
                 }

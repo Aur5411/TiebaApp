@@ -48,13 +48,6 @@ import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.launch
 
-/**
- * 底部导航与动态页页签的显示 / 排序设置。
- *
- * 底部导航「显示哪几项」与「先后顺序」共用 main_nav_order 一个偏好：
- * 勾选即出现在已显示列表里，列表顺序就是底栏顺序，全部取消勾选就是全部隐藏
- * （此时只剩动态页，仍可从它右上角的个人入口进设置）。
- */
 @Destination
 @Composable
 fun MainNavSettingsPage(
@@ -65,7 +58,6 @@ fun MainNavSettingsPage(
     val mainNavOrderKey = remember { stringPreferencesKey(MainNavUtil.KEY_ORDER) }
     val mainNavHiddenKey = remember { stringPreferencesKey(MainNavUtil.KEY_HIDDEN) }
 
-    // 老数据迁移只做一次，放在进页面时执行，避免用户在这里改了显示状态又被旧值覆盖。
     LaunchedEffect(null) {
         MainNavUtil.migrateIfNeeded(context.dataStore)
     }
@@ -78,11 +70,10 @@ fun MainNavSettingsPage(
         key = mainNavHiddenKey,
         defaultValue = ""
     )
-    // 顺序永远是四项齐全的完整排列，隐藏状态单独存，两者互不覆盖。
+
     val order = remember(orderRaw) { MainNavUtil.normalize(orderRaw) }
     val hidden = remember(hiddenRaw) { MainNavUtil.parseHidden(hiddenRaw) }
 
-    // 本地副本用于「上移 / 下移」，改完立刻回写偏好，避免拖动时列表抖动。
     var localOrder by remember(order) { mutableStateOf(order) }
 
     val hidePersonalized by rememberPreferenceAsState(
@@ -104,7 +95,7 @@ fun MainNavSettingsPage(
 
     fun saveOrder(ids: List<String>) {
         localOrder = ids
-        // 顺序永远写完整四项，隐藏状态由 main_nav_hidden 单独管，互不影响。
+
         scope.launch {
             context.dataStore.edit { it[mainNavOrderKey] = MainNavUtil.serialize(MainNavUtil.normalize(MainNavUtil.serialize(ids))) }
         }
@@ -148,8 +139,6 @@ fun MainNavSettingsPage(
                 color = ExtendedTheme.colors.textSecondary
             )
 
-            // 四个入口永远都在这个列表里：上下箭头改顺序，右侧开关只管显示/隐藏。
-            // 两者分开存，所以隐藏再打开不会打乱之前排好的顺序。
             localOrder.forEachIndexed { index, id ->
                 NavOrderRow(
                     title = stringResource(id = MainNavUtil.titleRes(id)),

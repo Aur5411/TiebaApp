@@ -2,6 +2,7 @@ package com.huanchengfly.tieba.post.api.retrofit.interfaces
 
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostResponse
 import com.huanchengfly.tieba.post.api.models.protos.addPollPost.AddPollPostReponse
+import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumGuide.ForumGuideResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumRecommend.ForumRecommendResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumRuleDetail.ForumRuleDetailResponse
@@ -151,4 +152,9 @@ interface OfficialProtobufTiebaApi {
     fun generalTabListFlow(
         @Body body: MyMultipartBody,
     ): Flow<GeneralTabListResponse>
+
+    @POST("/c/u/feed/agreeme?cmd=309593&format=protobuf")
+    fun agreeMeFlow(
+        @Body body: MyMultipartBody,
+    ): Flow<AgreeMeResponse>
 }

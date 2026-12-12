@@ -55,7 +55,6 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 
-
 @Immutable
 data class ExplorePageItem(
     val id: String,
@@ -72,10 +71,6 @@ private fun ExplorePageTab(
 ) {
     val coroutineScope = rememberCoroutineScope()
 
-    // 用 ScrollableTabRow 而不是定宽 TabRow：
-    // 原来写死 width(76.dp * pages.size)，4 个页签时总宽超出 Toolbar 标题槽，
-    // 每个 Tab 被压到只剩几个 dp，中文就按字换行变成竖排了。
-    // ScrollableTabRow 按文字自然宽度测量、超宽时横向滚动，不会再被压窄。
     ScrollableTabRow(
         selectedTabIndex = pagerState.currentPage,
         indicator = { tabPositions ->
@@ -88,8 +83,7 @@ private fun ExplorePageTab(
         edgePadding = 0.dp,
         backgroundColor = Color.Transparent,
         contentColor = ExtendedTheme.colors.onTopBar,
-        // 限宽而不是定宽：ScrollableTabRow 内部会 fillMaxWidth，不加约束会铺满整个
-        // Toolbar 盖住左上角入口和右上角搜索；限到 N 个页签的自然总宽即可。
+
         modifier = modifier.widthIn(max = 76.dp * pages.size),
     ) {
         pages.fastForEachIndexed { index, item ->
@@ -120,7 +114,7 @@ private fun TabText(
         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
         textAlign = TextAlign.Center
     )
-    // 单行显示，绝不按字符折行（否则页签一多，中文会一个字一行变成竖排）。
+
     Text(
         text = text,
         style = style,
@@ -138,8 +132,6 @@ fun ExplorePage() {
 
     val loggedIn = remember(account) { account != null }
 
-    // 页签的显示开关来自设置，改完设置要立刻生效，所以用可观测的偏好状态，
-    // 并且参与 remember 的 key，否则 pages 会被缓存住、用户会觉得开关没反应。
     val hidePersonalized by rememberPreferenceAsState(
         key = booleanPreferencesKey("hide_explore_personalized"),
         defaultValue = false
@@ -152,7 +144,7 @@ fun ExplorePage() {
         key = booleanPreferencesKey("hide_explore_search_user"),
         defaultValue = false
     )
-    // 悬浮刷新按钮：默认关闭，在设置里打开后才显示。
+
     val homeRefreshFab by rememberPreferenceAsState(
         key = booleanPreferencesKey("home_refresh_fab"),
         defaultValue = false
@@ -165,7 +157,7 @@ fun ExplorePage() {
                 { TabText(text = stringResource(id = R.string.title_personalized), selected = it) },
                 { PersonalizedPage() }
             ),
-            // 热榜固定放在第二页签
+
             ExplorePageItem(
                 "hot",
                 { TabText(text = stringResource(id = R.string.title_hot), selected = it) },
@@ -183,8 +175,7 @@ fun ExplorePage() {
             ),
         ).toImmutableList()
     }
-    // 万一用户把能隐藏的都隐藏了（热榜不可隐藏，所以这里实际不会为空），
-    // 仍然要给出一个兜底的 pager 页数，避免 pages.size == 0 时 rememberPagerState 崩掉。
+
     val pagerState = rememberPagerState(initialPage = 0) { pages.size.coerceAtLeast(1) }
     val coroutineScope = rememberCoroutineScope()
 

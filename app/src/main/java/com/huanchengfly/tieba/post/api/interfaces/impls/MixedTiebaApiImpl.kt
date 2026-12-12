@@ -61,6 +61,9 @@ import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostResponse
 import com.huanchengfly.tieba.post.api.models.protos.addPollPost.AddPollPostReponse
 import com.huanchengfly.tieba.post.api.models.protos.addPollPost.AddPollPostRequest
 import com.huanchengfly.tieba.post.api.models.protos.addPollPost.AddPollPostRequestDate
+import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeRequest
+import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeRequestData
+import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumGuide.ForumGuideRequest
 import com.huanchengfly.tieba.post.api.models.protos.forumGuide.ForumGuideRequestData
 import com.huanchengfly.tieba.post.api.models.protos.forumGuide.ForumGuideResponse
@@ -554,7 +557,6 @@ object MixedTiebaApiImpl : ITiebaApi {
             ).toJson()
         )
 
-
     override fun replyMe(page: Int): Call<MessageListBean> =
         RetrofitTiebaApi.NEW_TIEBA_API.replyMe(page)
 
@@ -572,8 +574,24 @@ object MixedTiebaApiImpl : ITiebaApi {
     override fun atMeFlow(page: Int): Flow<MessageListBean> =
         RetrofitTiebaApi.NEW_TIEBA_API.atMeFlow(page)
 
-    override fun agreeMe(page: Int): Call<MessageListBean> =
-        RetrofitTiebaApi.NEW_TIEBA_API.agreeMe(page)
+    override fun agreeMeFlow(after: Long): Flow<AgreeMeResponse> {
+        return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V22_API.agreeMeFlow(
+            buildProtobufRequestBody(
+                AgreeMeRequest(
+                    AgreeMeRequestData(
+                        common = buildCommonRequest(clientVersion = ClientVersion.TIEBA_V22),
+                        id = after,
+                        rn = 20,
+                        scr_w = getScreenWidth(),
+                        scr_h = getScreenHeight(),
+                        scr_dip = App.ScreenInfo.DENSITY.toInt()
+                    )
+                ),
+                clientVersion = ClientVersion.TIEBA_V22,
+                needSToken = false
+            )
+        )
+    }
 
     override fun threadContent(
         threadId: String, page: Int, seeLz: Boolean, reverse: Boolean
@@ -955,7 +973,6 @@ object MixedTiebaApiImpl : ITiebaApi {
             bsk = bsk,
             referer = "https://tieba.baidu.com/p/$threadId?lp=5028&mo_device=1&is_jingpost=0&pn=$pn&"
         )
-
 
     override fun webForumPage(
         forumName: String,

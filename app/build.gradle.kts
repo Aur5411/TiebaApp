@@ -120,6 +120,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
         sourceCompatibility = JavaVersion.VERSION_17
     }
+    testOptions {
+        unitTests {
+            // 让 im 包的传输层能在 JVM 单测里跑（android.util.Log 等桩方法返回默认值）。
+            isReturnDefaultValues = true
+        }
+    }
     composeCompiler {
         metricsDestination.set(layout.buildDirectory.dir("compose_metrics"))
         reportsDestination.set(layout.buildDirectory.dir("compose_metrics"))

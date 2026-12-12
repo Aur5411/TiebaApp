@@ -8,27 +8,46 @@ import kotlinx.serialization.Serializable
 data class UploadPictureResultBean(
     @SerialName("error_code")
     @SerializedName("error_code")
-    val errorCode: String,
+    val errorCode: String = "",
     @SerialName("error_msg")
     @SerializedName("error_msg")
-    val errorMsg: String,
+    val errorMsg: String = "",
+    @SerialName("resourceId")
+    @SerializedName(value = "resourceId", alternate = ["resource_id"])
     val resourceId: String? = null,
-    val chunkNo: String,
+    @SerialName("chunkNo")
+    @SerializedName(value = "chunkNo", alternate = ["chunk_no"])
+    val chunkNo: String = "",
+    @SerialName("picId")
+    @SerializedName(value = "picId", alternate = ["pic_id"])
     val picId: String? = null,
+    @SerialName("picInfo")
+    @SerializedName(value = "picInfo", alternate = ["pic_info"])
     val picInfo: PicInfo? = null
 )
 
 @Serializable
 data class PicInfo(
-    val originPic: PicInfoItem,
-    val bigPic: PicInfoItem,
-    val smallPic: PicInfoItem,
+    @SerialName("originPic")
+    @SerializedName(value = "originPic", alternate = ["origin_pic"])
+    val originPic: PicInfoItem? = null,
+    @SerialName("bigPic")
+    @SerializedName(value = "bigPic", alternate = ["big_pic"])
+    val bigPic: PicInfoItem? = null,
+    @SerialName("smallPic")
+    @SerializedName(value = "smallPic", alternate = ["small_pic"])
+    val smallPic: PicInfoItem? = null,
 )
 
 @Serializable
 data class PicInfoItem(
-    val width: String,
-    val height: String,
-    val type: String,
-    val picUrl: String
+    @SerializedName("width")
+    val width: String = "0",
+    @SerializedName("height")
+    val height: String = "0",
+    @SerializedName("type")
+    val type: String = "",
+    @SerialName("picUrl")
+    @SerializedName(value = "picUrl", alternate = ["pic_url"])
+    val picUrl: String = ""
 )
