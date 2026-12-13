@@ -21,6 +21,12 @@ object MainNavUtil {
     const val KEY_ORDER = "main_nav_order"
     const val KEY_HIDDEN = "main_nav_hidden"
 
+    @Volatile
+    var lastTabCache: String? = null
+
+    @Volatile
+    var appliedStartIdCache: String? = null
+
     val START_PAGE_IDS = listOf(ID_HOME, ID_EXPLORE, ID_NOTIFICATION)
 
     fun normalize(raw: String?): List<String> {

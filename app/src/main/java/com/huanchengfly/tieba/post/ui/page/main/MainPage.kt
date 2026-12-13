@@ -15,11 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -176,17 +174,24 @@ fun MainPage(
     val pageIds = remember(orderedIds, startId) { MainNavUtil.buildPageIds(orderedIds, startId) }
     val pageCount = pageIds.size
     val startPageIndex = MainNavUtil.resolveStartPage(startId, pageIds)
+    val initialPageIndex = remember(pageIds) {
+        val restoredId = MainNavUtil.lastTabCache
+        if (restoredId != null && restoredId in pageIds) pageIds.indexOf(restoredId) else startPageIndex
+    }
     val pagerState = rememberPagerState(
         pageCount = { pageCount },
 
-        initialPage = startPageIndex
+        initialPage = initialPageIndex
     )
 
-    var appliedStartId by remember { mutableStateOf("") }
     LaunchedEffect(startId, pageIds) {
-        if (appliedStartId == startId) return@LaunchedEffect
-        appliedStartId = startId
+        if (MainNavUtil.appliedStartIdCache == startId) return@LaunchedEffect
+        MainNavUtil.appliedStartIdCache = startId
         pagerState.scrollToPage(MainNavUtil.resolveStartPage(startId, pageIds))
+    }
+
+    LaunchedEffect(pagerState.currentPage, pageIds) {
+        pageIds.getOrNull(pagerState.currentPage)?.let { MainNavUtil.lastTabCache = it }
     }
 
     LaunchedEffect(pageCount) {
