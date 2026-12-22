@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -71,6 +72,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -490,9 +492,90 @@ private fun ForumAvatar(
 }
 
 @Composable
+private fun LevelChip(
+    item: HomeUiState.Forum,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .widthIn(min = 54.dp)
+            .background(
+                color = ExtendedTheme.colors.chip,
+                shape = RoundedCornerShape(3.dp)
+            )
+            .padding(horizontal = 4.dp, vertical = 4.dp)
+    ) {
+        Row(
+            modifier = Modifier.align(Center),
+        ) {
+            Text(
+                text = if (item.levelName.isNotBlank()) "Lv.${item.levelId} ${item.levelName}" else "Lv.${item.levelId}",
+                color = ExtendedTheme.colors.onChip,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(CenterVertically)
+            )
+            if (item.isSign) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = stringResource(id = R.string.tip_signed),
+                    modifier = Modifier
+                        .size(12.dp)
+                        .align(CenterVertically),
+                    tint = ExtendedTheme.colors.onChip
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ForumItemContent(
     item: HomeUiState.Forum,
+    compact: Boolean = false,
 ) {
+    if (compact) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = CenterVertically
+        ) {
+            ForumAvatar(forum = item, size = 36.dp)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    color = ExtendedTheme.colors.text,
+                    text = item.forumName,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(
+                        R.string.hot_num,
+                        item.hotNum.getShortNumString()
+                    ),
+                    color = ExtendedTheme.colors.onChip,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                LevelChip(item = item)
+            }
+        }
+        return
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -517,6 +600,7 @@ private fun ForumItemContent(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(modifier = Modifier.height(2.dp))
             // 热度值显示
@@ -526,7 +610,9 @@ private fun ForumItemContent(
                     item.hotNum.getShortNumString()
                 ),
                 color = ExtendedTheme.colors.onChip,
-                fontSize = 10.sp
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
@@ -538,38 +624,7 @@ private fun ForumItemContent(
             verticalArrangement = Arrangement.Center
         ) {
             // 等级显示
-            Box(
-                modifier = Modifier
-                    .width(54.dp)
-                    .background(
-                        color = ExtendedTheme.colors.chip,
-                        shape = RoundedCornerShape(3.dp)
-                    )
-                    .padding(vertical = 4.dp)
-            ) {
-                Row(
-                    modifier = Modifier.align(Center),
-                ) {
-                    Text(
-                        text = "Lv.${item.levelId}",
-                        color = ExtendedTheme.colors.onChip,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.align(CenterVertically)
-                    )
-                    if (item.isSign) {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = stringResource(id = R.string.tip_signed),
-                            modifier = Modifier
-                                .size(12.dp)
-                                .align(CenterVertically),
-                            tint = ExtendedTheme.colors.onChip
-                        )
-                    }
-                }
-            }
+            LevelChip(item = item)
         }
     }
 }
@@ -582,6 +637,7 @@ private fun ForumItem(
     onAddTopForum: (HomeUiState.Forum) -> Unit,
     onDeleteTopForum: (HomeUiState.Forum) -> Unit,
     isTopForum: Boolean = false,
+    compact: Boolean = false,
 ) {
     val context = LocalContext.current
     val menuState = rememberMenuState()
@@ -603,7 +659,7 @@ private fun ForumItem(
             onClick(item)
         }
     ) {
-        ForumItemContent(item = item)
+        ForumItemContent(item = item, compact = compact)
     }
 }
 
@@ -936,7 +992,8 @@ fun HomePage(
                                     onDeleteTopForum = {
                                         viewModel.send(HomeUiIntent.TopForums.Delete(it.forumId))
                                     },
-                                    isTopForum = true
+                                    isTopForum = true,
+                                    compact = !listSingle
                                 )
                             }
                         }
@@ -968,7 +1025,8 @@ fun HomePage(
                                 },
                                 onDeleteTopForum = {
                                     viewModel.send(HomeUiIntent.TopForums.Delete(it.forumId))
-                                }
+                                },
+                                compact = !listSingle
                             )
                         }
                     }

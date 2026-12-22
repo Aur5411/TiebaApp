@@ -85,7 +85,8 @@ class HomeViewModel : BaseViewModel<HomeUiIntent, HomePartialChange, HomeUiState
                         it.forumName,
                         it.isSign == 1,
                         it.levelId.toString(),
-                        it.hotNum
+                        it.hotNum,
+                        it.levelName
                     )
                 }
 
@@ -281,6 +282,7 @@ data class HomeUiState(
         val isSign: Boolean,
         val levelId: String,
         val hotNum: Int,
+        val levelName: String = "",
     )
 }
 

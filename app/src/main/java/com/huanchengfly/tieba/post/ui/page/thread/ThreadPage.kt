@@ -2246,6 +2246,7 @@ fun PostCard(
                                     userLevel = author.level_id,
                                     isLz = author.id == threadAuthorId,
                                     bawuType = author.bawuType,
+                                    levelName = author.level_name,
                                 )
                             },
                             desc = {
@@ -2475,11 +2476,17 @@ fun UserNameText(
     modifier: Modifier = Modifier,
     isLz: Boolean = false,
     bawuType: String? = null,
+    levelName: String = "",
 ) {
+    val levelText = when {
+        levelName.isNotBlank() && userLevel > 0 -> "$userLevel $levelName"
+        levelName.isNotBlank() -> levelName
+        else -> "$userLevel"
+    }
     val text = buildAnnotatedString {
         append(userName)
         append(" ")
-        if (userLevel > 0) appendInlineContent("Level", alternateText = "$userLevel")
+        if (userLevel > 0 || levelName.isNotBlank()) appendInlineContent("Level", alternateText = levelText)
         if (!bawuType.isNullOrBlank()) {
             append(" ")
             appendInlineContent("Bawu", alternateText = bawuType)
@@ -2493,7 +2500,7 @@ fun UserNameText(
         text = text,
         inlineContent = mapOf(
             "Level" to buildChipInlineContent(
-                "18",
+                levelText,
                 color = Color(getIconColorByLevel("$userLevel")),
                 backgroundColor = Color(getIconColorByLevel("$userLevel")).copy(alpha = 0.25f)
             ),

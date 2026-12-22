@@ -714,6 +714,7 @@ private fun SubPostItem(
                                     userLevel = author.get { level_id },
                                     isLz = author.get { id } == threadAuthorId,
                                     bawuType = author.get { bawuType },
+                                    levelName = author.get { level_name },
                                 )
                             },
                             desc = {

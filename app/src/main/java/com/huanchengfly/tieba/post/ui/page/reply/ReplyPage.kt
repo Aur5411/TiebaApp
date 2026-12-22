@@ -98,6 +98,9 @@ import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
+import com.huanchengfly.tieba.post.goToActivity
+import com.huanchengfly.tieba.post.models.PhotoViewData
+import com.huanchengfly.tieba.post.models.PicItem
 import com.huanchengfly.tieba.post.models.database.Draft
 import com.huanchengfly.tieba.post.pxToDpFloat
 import com.huanchengfly.tieba.post.toMD5
@@ -105,6 +108,8 @@ import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.menuBackground
 import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
+import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
+import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity.Companion.EXTRA_PHOTO_VIEW_DATA
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType.EMOJI
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType.IMAGE
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType.NONE
@@ -981,7 +986,7 @@ private fun EmoticonPanel(
         }
 
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(92.dp),
+            columns = GridCells.Adaptive(if (selectedTab == 0) 48.dp else 92.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 16.dp)
@@ -1046,8 +1051,8 @@ private fun EmoticonPanel(
                         ),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .size(84.dp)
-                            .padding(4.dp)
+                            .size(48.dp)
+                            .padding(8.dp)
                             .clickable { onEmoticonClick(emoticon) },
                     )
                 }
@@ -1085,6 +1090,7 @@ private fun ImagePanel(
 ) {
     val id = remember { UUID.randomUUID().toString() }
     val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
     onGlobalEvent<GlobalEvent.SelectedImages>(
         coroutineScope,
         filter = { it.id == id }
@@ -1106,7 +1112,31 @@ private fun ImagePanel(
 //                Spacer(modifier = Modifier.width(16.dp))
 //            }
             itemsIndexed(selectedImages) { index, imageUri ->
-                Box {
+                val photoViewData = remember(selectedImages, index) {
+                    PhotoViewData(
+                        picItems = selectedImages.mapIndexed { itemIndex, uri ->
+                            PicItem(
+                                picId = uri,
+                                picIndex = itemIndex + 1,
+                                url = uri,
+                                originUrl = uri,
+                                showOriginBtn = false,
+                                originSize = 0
+                            )
+                        },
+                        index = index
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .aspectRatio(1f)
+                        .clickable {
+                            context.goToActivity<PhotoViewActivity> {
+                                putExtra(EXTRA_PHOTO_VIEW_DATA, photoViewData)
+                            }
+                        }
+                ) {
                     AsyncImage(
                         imageUri = imageUri,
                         contentDescription = stringResource(id = R.string.desc_image),
