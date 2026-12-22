@@ -1124,7 +1124,8 @@ private fun ImagePanel(
                                 originSize = 0
                             )
                         },
-                        index = index
+                        index = index,
+                        showActions = false
                     )
                 }
                 Box(

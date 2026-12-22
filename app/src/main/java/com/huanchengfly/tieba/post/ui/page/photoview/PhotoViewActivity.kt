@@ -203,48 +203,50 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                                 } else {
                                     Spacer(modifier = Modifier.weight(1f))
                                 }
-                                IconButton(onClick = {
-                                    toastShort(R.string.toast_preparing_share_pic)
-                                    ImageUtil.download(
-                                        this@PhotoViewActivity,
-                                        items[index].originUrl,
-                                        true
-                                    ) { uri: Uri ->
-                                        val chooser = Intent(Intent.ACTION_SEND).apply {
-                                            type = Intent.normalizeMimeType("image/jpeg")
-                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                                                putExtra(Intent.EXTRA_STREAM, uri)
-                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                            } else {
-                                                putExtra(Intent.EXTRA_STREAM, uri)
+                                if (data.showActions) {
+                                    IconButton(onClick = {
+                                        toastShort(R.string.toast_preparing_share_pic)
+                                        ImageUtil.download(
+                                            this@PhotoViewActivity,
+                                            items[index].originUrl,
+                                            true
+                                        ) { uri: Uri ->
+                                            val chooser = Intent(Intent.ACTION_SEND).apply {
+                                                type = Intent.normalizeMimeType("image/jpeg")
+                                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                } else {
+                                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                                }
+                                            }.let {
+                                                Intent.createChooser(
+                                                    it,
+                                                    getString(R.string.title_share_pic)
+                                                )
                                             }
-                                        }.let {
-                                            Intent.createChooser(
-                                                it,
-                                                getString(R.string.title_share_pic)
-                                            )
+                                            runCatching {
+                                                startActivity(chooser)
+                                            }
                                         }
-                                        runCatching {
-                                            startActivity(chooser)
-                                        }
+                                    }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Share,
+                                            contentDescription = stringResource(id = R.string.title_share_pic)
+                                        )
                                     }
-                                }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Share,
-                                        contentDescription = stringResource(id = R.string.title_share_pic)
-                                    )
-                                }
-                                IconButton(onClick = {
+                                    IconButton(onClick = {
 
-                                    ImageUtil.download(
-                                        this@PhotoViewActivity,
-                                        items[index].originUrl
-                                    )
-                                }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Download,
-                                        contentDescription = stringResource(id = R.string.desc_download_pic)
-                                    )
+                                        ImageUtil.download(
+                                            this@PhotoViewActivity,
+                                            items[index].originUrl
+                                        )
+                                    }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Download,
+                                            contentDescription = stringResource(id = R.string.desc_download_pic)
+                                        )
+                                    }
                                 }
                             }
                         }

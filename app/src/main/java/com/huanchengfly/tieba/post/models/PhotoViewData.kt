@@ -13,6 +13,7 @@ data class PhotoViewData(
     val data: LoadPicPageData? = null,
     val picItems: List<PicItem> = persistentListOf(),
     val index: Int = 0,
+    val showActions: Boolean = true,
 ) : Parcelable
 
 @Immutable
