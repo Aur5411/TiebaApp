@@ -128,8 +128,11 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
     var defaultStart by DataStoreDelegates.int(defaultValue = 0)
 
     var hideExplorePersonalized by DataStoreDelegates.boolean(defaultValue = false, key = "hide_explore_personalized")
+    var hideExploreHot by DataStoreDelegates.boolean(defaultValue = false, key = "hide_explore_hot")
     var hideExploreConcern by DataStoreDelegates.boolean(defaultValue = false, key = "hide_explore_concern")
     var hideExploreSearchUser by DataStoreDelegates.boolean(defaultValue = false, key = "hide_explore_search_user")
+
+    var exploreTabOrder by DataStoreDelegates.string(defaultValue = "personalized,hot,concern,searchuser", key = "explore_tab_order")
 
     var mainNavOrder by DataStoreDelegates.string(defaultValue = "home,explore,notification,user", key = "main_nav_order")
 

@@ -43,6 +43,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.utils.ExploreTabUtil
 import com.huanchengfly.tieba.post.utils.MainNavUtil
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -77,17 +78,28 @@ fun MainNavSettingsPage(
     var localOrder by remember(order) { mutableStateOf(order) }
 
     val hidePersonalized by rememberPreferenceAsState(
-        key = booleanPreferencesKey("hide_explore_personalized"),
+        key = booleanPreferencesKey(ExploreTabUtil.hideKey(ExploreTabUtil.ID_PERSONALIZED)),
+        defaultValue = false
+    )
+    val hideHot by rememberPreferenceAsState(
+        key = booleanPreferencesKey(ExploreTabUtil.hideKey(ExploreTabUtil.ID_HOT)),
         defaultValue = false
     )
     val hideConcern by rememberPreferenceAsState(
-        key = booleanPreferencesKey("hide_explore_concern"),
+        key = booleanPreferencesKey(ExploreTabUtil.hideKey(ExploreTabUtil.ID_CONCERN)),
         defaultValue = false
     )
     val hideSearchUser by rememberPreferenceAsState(
-        key = booleanPreferencesKey("hide_explore_search_user"),
+        key = booleanPreferencesKey(ExploreTabUtil.hideKey(ExploreTabUtil.ID_SEARCH_USER)),
         defaultValue = false
     )
+    val exploreOrderKey = remember { stringPreferencesKey(ExploreTabUtil.KEY_ORDER) }
+    val exploreOrderRaw by rememberPreferenceAsState(
+        key = exploreOrderKey,
+        defaultValue = ExploreTabUtil.DEFAULT_ORDER
+    )
+    val exploreOrder = remember(exploreOrderRaw) { ExploreTabUtil.normalize(exploreOrderRaw) }
+    var localExploreOrder by remember(exploreOrder) { mutableStateOf(exploreOrder) }
     val homeRefreshFab by rememberPreferenceAsState(
         key = booleanPreferencesKey("home_refresh_fab"),
         defaultValue = false
@@ -106,6 +118,33 @@ fun MainNavSettingsPage(
         scope.launch {
             context.dataStore.edit { it[mainNavHiddenKey] = MainNavUtil.serialize(next) }
         }
+    }
+
+    fun saveExploreOrder(ids: List<String>) {
+        localExploreOrder = ids
+
+        scope.launch {
+            context.dataStore.edit {
+                it[exploreOrderKey] =
+                    ExploreTabUtil.serialize(ExploreTabUtil.normalize(ExploreTabUtil.serialize(ids)))
+            }
+        }
+    }
+
+    fun setExploreTabHidden(id: String, hide: Boolean) {
+        scope.launch {
+            context.dataStore.edit {
+                it[booleanPreferencesKey(ExploreTabUtil.hideKey(id))] = hide
+            }
+        }
+    }
+
+    fun isExploreTabShown(id: String): Boolean = when (id) {
+        ExploreTabUtil.ID_PERSONALIZED -> !hidePersonalized
+        ExploreTabUtil.ID_HOT -> !hideHot
+        ExploreTabUtil.ID_CONCERN -> !hideConcern
+        ExploreTabUtil.ID_SEARCH_USER -> !hideSearchUser
+        else -> true
     }
 
     MyScaffold(
@@ -169,29 +208,20 @@ fun MainNavSettingsPage(
                 style = MaterialTheme.typography.caption,
                 color = ExtendedTheme.colors.textSecondary
             )
-            NavToggleRow(
-                title = stringResource(id = R.string.title_personalized),
-                checked = !hidePersonalized
-            ) { checked ->
-                scope.launch {
-                    context.dataStore.edit { it[booleanPreferencesKey("hide_explore_personalized")] = !checked }
-                }
-            }
-            NavToggleRow(
-                title = stringResource(id = R.string.title_concern),
-                checked = !hideConcern
-            ) { checked ->
-                scope.launch {
-                    context.dataStore.edit { it[booleanPreferencesKey("hide_explore_concern")] = !checked }
-                }
-            }
-            NavToggleRow(
-                title = stringResource(id = R.string.title_search_user),
-                checked = !hideSearchUser
-            ) { checked ->
-                scope.launch {
-                    context.dataStore.edit { it[booleanPreferencesKey("hide_explore_search_user")] = !checked }
-                }
+            localExploreOrder.forEachIndexed { index, id ->
+                NavOrderRow(
+                    title = stringResource(id = ExploreTabUtil.titleRes(id)),
+                    position = index,
+                    total = localExploreOrder.size,
+                    shown = isExploreTabShown(id),
+                    onMoveUp = {
+                        saveExploreOrder(ExploreTabUtil.move(localExploreOrder, index, index - 1))
+                    },
+                    onMoveDown = {
+                        saveExploreOrder(ExploreTabUtil.move(localExploreOrder, index, index + 1))
+                    },
+                    onShownChange = { checked -> setExploreTabHidden(id, !checked) },
+                )
             }
 
             SectionHeader(text = stringResource(id = R.string.title_settings_home_refresh_fab))

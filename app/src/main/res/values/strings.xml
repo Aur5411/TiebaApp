@@ -695,7 +695,8 @@
     <string name="title_settings_main_nav">底部导航</string>
     <string name="summary_settings_main_nav">选择要显示的入口，可拖动调整顺序</string>
     <string name="title_settings_explore_tabs">动态页顶部页签</string>
-    <string name="summary_settings_explore_tabs">隐藏不想看到的页签</string>
+    <string name="summary_settings_explore_tabs">选择要显示的页签，可调整顺序</string>
+    <string name="tip_explore_tabs_empty">已全部隐藏，可在设置中重新开启页签</string>
     <string name="summary_settings_main_nav_position">当前第 %1$d 位</string>
     <string name="title_settings_home_refresh_fab">首页刷新悬浮按钮</string>
     <string name="summary_settings_home_refresh_fab">在动态页右下角显示刷新按钮</string>

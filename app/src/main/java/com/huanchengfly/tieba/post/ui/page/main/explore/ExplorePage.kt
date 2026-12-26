@@ -1,9 +1,11 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -18,6 +20,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEachIndexed
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
@@ -51,6 +55,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ScrollableTabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.toolboxAccountNavIconIfCompact
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
+import com.huanchengfly.tieba.post.utils.ExploreTabUtil
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
@@ -133,51 +138,72 @@ fun ExplorePage() {
     val loggedIn = remember(account) { account != null }
 
     val hidePersonalized by rememberPreferenceAsState(
-        key = booleanPreferencesKey("hide_explore_personalized"),
+        key = booleanPreferencesKey(ExploreTabUtil.hideKey(ExploreTabUtil.ID_PERSONALIZED)),
+        defaultValue = false
+    )
+    val hideHot by rememberPreferenceAsState(
+        key = booleanPreferencesKey(ExploreTabUtil.hideKey(ExploreTabUtil.ID_HOT)),
         defaultValue = false
     )
     val hideConcern by rememberPreferenceAsState(
-        key = booleanPreferencesKey("hide_explore_concern"),
+        key = booleanPreferencesKey(ExploreTabUtil.hideKey(ExploreTabUtil.ID_CONCERN)),
         defaultValue = false
     )
     val hideSearchUser by rememberPreferenceAsState(
-        key = booleanPreferencesKey("hide_explore_search_user"),
+        key = booleanPreferencesKey(ExploreTabUtil.hideKey(ExploreTabUtil.ID_SEARCH_USER)),
         defaultValue = false
     )
+    val tabOrderRaw by rememberPreferenceAsState(
+        key = stringPreferencesKey(ExploreTabUtil.KEY_ORDER),
+        defaultValue = ExploreTabUtil.DEFAULT_ORDER
+    )
+    val tabOrder = remember(tabOrderRaw) { ExploreTabUtil.normalize(tabOrderRaw) }
 
     val homeRefreshFab by rememberPreferenceAsState(
         key = booleanPreferencesKey("home_refresh_fab"),
         defaultValue = false
     )
 
-    val pages = remember(loggedIn, hidePersonalized, hideConcern, hideSearchUser) {
-        listOfNotNull(
-            if (hidePersonalized) null else ExplorePageItem(
-                "personalized",
-                { TabText(text = stringResource(id = R.string.title_personalized), selected = it) },
-                { PersonalizedPage() }
-            ),
+    val pages = remember(loggedIn, hidePersonalized, hideHot, hideConcern, hideSearchUser, tabOrder) {
+        tabOrder.mapNotNull { id ->
+            when (id) {
+                ExploreTabUtil.ID_PERSONALIZED -> if (hidePersonalized) null else ExplorePageItem(
+                    id,
+                    { TabText(text = stringResource(id = R.string.title_personalized), selected = it) },
+                    { PersonalizedPage() }
+                )
 
-            ExplorePageItem(
-                "hot",
-                { TabText(text = stringResource(id = R.string.title_hot), selected = it) },
-                { HotTopicTabPage() }
-            ),
-            if (loggedIn && !hideConcern) ExplorePageItem(
-                "concern",
-                { TabText(text = stringResource(id = R.string.title_concern), selected = it) },
-                { ConcernPage() }
-            ) else null,
-            if (hideSearchUser) null else ExplorePageItem(
-                "searchuser",
-                { TabText(text = stringResource(id = R.string.title_search_user), selected = it) },
-                { SearchUserTabPage() }
-            ),
-        ).toImmutableList()
+                ExploreTabUtil.ID_HOT -> if (hideHot) null else ExplorePageItem(
+                    id,
+                    { TabText(text = stringResource(id = R.string.title_hot), selected = it) },
+                    { HotTopicTabPage() }
+                )
+
+                ExploreTabUtil.ID_CONCERN -> if (!loggedIn || hideConcern) null else ExplorePageItem(
+                    id,
+                    { TabText(text = stringResource(id = R.string.title_concern), selected = it) },
+                    { ConcernPage() }
+                )
+
+                ExploreTabUtil.ID_SEARCH_USER -> if (hideSearchUser) null else ExplorePageItem(
+                    id,
+                    { TabText(text = stringResource(id = R.string.title_search_user), selected = it) },
+                    { SearchUserTabPage() }
+                )
+
+                else -> null
+            }
+        }.toImmutableList()
     }
 
     val pagerState = rememberPagerState(initialPage = 0) { pages.size.coerceAtLeast(1) }
     val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(pages.size) {
+        if (pages.isNotEmpty() && pagerState.currentPage > pages.lastIndex) {
+            pagerState.scrollToPage(pages.lastIndex)
+        }
+    }
 
     onGlobalEvent<GlobalEvent.Refresh>(
         filter = { it.key == "home" }
@@ -192,7 +218,11 @@ fun ExplorePage() {
         backgroundColor = Color.Transparent,
         topBar = {
             Toolbar(
-                title = { ExplorePageTab(pagerState = pagerState, pages = pages) },
+                title = {
+                    if (pages.isNotEmpty()) {
+                        ExplorePageTab(pagerState = pagerState, pages = pages)
+                    }
+                },
                 navigationIcon = toolboxAccountNavIconIfCompact(navigator),
                 actions = {
                     ActionItem(
@@ -206,7 +236,7 @@ fun ExplorePage() {
         },
         modifier = Modifier.fillMaxSize(),
         floatingActionButton = {
-            if (homeRefreshFab) {
+            if (homeRefreshFab && pages.isNotEmpty()) {
                 FloatingActionButton(
                     onClick = {
                         val page = pages.getOrNull(pagerState.currentPage) ?: pages.firstOrNull()
@@ -226,15 +256,30 @@ fun ExplorePage() {
             }
         },
     ) { paddingValues ->
-        LazyLoadHorizontalPager(
-            contentPadding = paddingValues,
-            state = pagerState,
-            key = { pages[it].id },
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.Top,
-            userScrollEnabled = true,
-        ) {
-            pages[it].content()
+        if (pages.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(id = R.string.tip_explore_tabs_empty),
+                    style = MaterialTheme.typography.body2,
+                    color = ExtendedTheme.colors.textSecondary
+                )
+            }
+        } else {
+            LazyLoadHorizontalPager(
+                contentPadding = paddingValues,
+                state = pagerState,
+                key = { pages[it].id },
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.Top,
+                userScrollEnabled = true,
+            ) {
+                pages[it].content()
+            }
         }
     }
 }
